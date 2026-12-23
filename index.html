@@ -94,6 +94,14 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
     <div class="err" id="accErr"></div>
     <button class="btn gold" id="btnLogin">登入</button>
     <button class="btn" id="btnRegister">註冊新帳號</button>
+    <div style="border-top:1px solid rgba(255,255,255,.25);margin:14px 0 10px"></div>
+    <button class="btn" id="btnLocal">本機遊玩（免帳號）</button>
+    <div id="localNameBox" class="hidden">
+      <input type="text" id="localName" placeholder="設定你的名字（可略過）" maxlength="16">
+      <button class="btn gold" id="btnLocalStart">開始本機遊玩</button>
+      <button class="btn gray" id="btnLocalBack">返回</button>
+    </div>
+    <p class="small" style="color:#ffd98a">⚠ 本機存檔只存在這台裝置，換裝置不能玩；想換裝置玩請用帳號登入。</p>
     <p class="small" style="margin-top:10px">進度存於帳號（本機儲存）。電腦：WASD 移動、滑鼠拖曳轉視角、空白跳躍、J／左鍵攻擊、1~5 招式、R 絕招、E 互動。手機：虛擬搖桿＋按鈕。</p>
   </div>
 </div>
@@ -202,6 +210,7 @@ const SHADOW_FLAVORS=[
 
 /* ================= 狀態 ================= */
 let account=null;
+let localMode=false,playerName="";
 let S=null;
 function defaultState(charId,gender){return{
  charId:charId,gender:gender==="female"?"female":"male",level:1,exp:0,hp:120,maxHp:120,gold:80,ancient:0,materials:5,
@@ -218,8 +227,21 @@ function villageState(id){if(!S.villages[id])S.villages[id]={crisis:0,crisisDone
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36);}
 let memAccounts=null;function loadAccounts(){if(memAccounts)return memAccounts;try{memAccounts=JSON.parse(localStorage.getItem("wuyao_accounts")||"{}");}catch(e){memAccounts={};}return memAccounts;}
 function saveAccounts(a){memAccounts=a;try{localStorage.setItem("wuyao_accounts",JSON.stringify(a));}catch(e){/* 預覽環境可能禁用本機儲存，改用記憶體暫存，仍可註冊遊玩 */}}
-function saveGame(silent){if(!account||!S)return;const a=loadAccounts();if(!a[account])return;
- S.pos=[player.pos.x,player.pos.y,player.pos.z];a[account].save=S;saveAccounts(a);
+let memLocal=null,localStorageOK=true;
+function loadLocal(){if(memLocal)return memLocal;
+ try{memLocal=JSON.parse(localStorage.getItem("wuyao_local_save")||"null");}catch(e){localStorageOK=false;memLocal=null;}
+ return memLocal;}
+function saveLocal(rec){memLocal=rec;
+ try{localStorage.setItem("wuyao_local_save",JSON.stringify(rec));localStorageOK=true;}
+ catch(e){localStorageOK=false;/* 本機儲存不可用，改記憶體暫存，關掉頁面進度會消失 */}}
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function saveGame(silent){if(!S)return;
+ S.pos=[player.pos.x,player.pos.y,player.pos.z];
+ if(localMode){saveLocal({name:playerName||"本機冒險者",save:S});
+  if(!silent)log(localStorageOK?"已存檔到本機（只存在這台裝置）。":"⚠ 這台裝置無法使用本機儲存，進度只暫存，關掉頁面會消失。");
+  return;}
+ if(!account)return;const a=loadAccounts();if(!a[account])return;
+ a[account].save=S;saveAccounts(a);
  if(!silent)log("已存檔到帳號「"+account+"」。");}
 function isDemon(){return !!S&&S.charId==="demon";}
 function isLight(){return !!S&&(S.charId==="lightGood"||S.charId==="lightEvil");}
@@ -1575,7 +1597,11 @@ function openCharMenu(){const c=charDef();
  if(S.charId==="dragon"){dragonHtml="<h3 style='margin-top:12px'>小龍："+S.dragonForm+"（每10等長大、每30等進化）</h3>"+
   VILLAGES.map(v=>"<button class='btn small' onclick='evolveDragon(\""+v.stone+"\",\""+v.dragon+"\")'>"+v.stone+"×"+(S.stones[v.stone]||0)+"→"+v.dragon+"</button>").join("")+
   "<button class='btn small gold' onclick='evolveDragon(\"混沌之石\",\"混沌龍騎\")'>混沌之石×"+(S.stones["混沌之石"]||0)+"→混沌龍騎</button>";}
- openMenu("<h2>"+c.name+"（"+(charGender()==="female"?"女":"男")+"） Lv."+S.level+"</h2><p class='small'>武器："+c.weapon+"<br>"+c.desc+"</p>"+
+ openMenu("<h2>"+c.name+"（"+(charGender()==="female"?"女":"男")+"） Lv."+S.level+"</h2>"+
+ "<p class='small'>"+(localMode?"本機玩家：<b>"+escapeHtml(playerName||"本機冒險者")+"</b>（本機存檔，只存在這台裝置，換裝置不能玩）":"帳號：<b>"+escapeHtml(account||"")+"</b>")+"</p>"+
+ (localMode?"<input type='text' id='renameInput' maxlength='16' placeholder='改名字' value='"+escapeHtml(playerName||"")+"'>"+
+  "<button class='btn small' onclick='renameLocal()'>設定名字</button>":"")+
+ "<p class='small'>武器："+c.weapon+"<br>"+c.desc+"</p>"+
  "<p style='margin:10px 0'>未分配點數：<b>"+S.points+"</b>（每升一等+2點，等級無上限）</p>"+
  ["str:力量","spd:速度","def:防禦","job:職業"].map(s=>{const p=s.split(":");
   return "<button class='btn small' onclick='allocPoint(\""+p[0]+"\")'>"+p[1]+" "+S.attrs[p[0]]+" ＋</button>";}).join("")+
@@ -1583,7 +1609,17 @@ function openCharMenu(){const c=charDef();
  "<button class='btn small' onclick='useSkillStone()'>鑲技能石強化招式（擁有"+S.skillStones+"，已鑲"+S.skillStoneUsed+"）</button>"+
  dragonHtml+
  (S.lightUnlocked?"<br><button class='btn small gold' onclick='switchLight()'>切換光之使者（善惡決定形態）</button>":"")+
- "<br><button class='btn small' onclick='buyItem(\"changeChar\")'>換角色（100古銅幣）</button>");}
+ "<br><button class='btn small' onclick='buyItem(\"changeChar\")'>換角色（100古銅幣）</button>"+
+ "<br><button class='btn small gray' onclick='backToTitle()'>存檔並回標題（重新選擇登入方式）</button>");}
+function renameLocal(){const v=$("renameInput").value.trim();
+ if(!v){log("名字不能空白。");return;}
+ playerName=v.slice(0,16);saveGame(true);updateHUD();openCharMenu();
+ log("名字已設定為「"+playerName+"」（只存本機）。");}
+function backToTitle(){saveGame(true);closeMenu();
+ $("hud").classList.add("hidden");$("joy").classList.add("hidden");
+ ["btnAtk","btnJump","btnUse"].forEach(id=>$(id).classList.add("hidden"));
+ $("charScreen").classList.add("hidden");$("titleScreen").classList.remove("hidden");
+ account=null;localMode=false;playerName="";S=null;refreshLocalButton();}
 function allocPoint(k){if(S.points<=0){log("沒有未分配點數。");return;}
  S.points--;S.attrs[k]++;updateHUD();openCharMenu();}
 function useSkillStone(){if(S.skillStones<=0){log("沒有技能石，打BOSS掉落。");return;}
@@ -1720,13 +1756,28 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
 $("btnRegister").onclick=()=>{const name=$("accName").value.trim(),pass=$("accPass").value;
  if(name.length<2||pass.length<4){$("accErr").textContent="使用者名稱至少2字、密碼至少4字。";return;}
  const a=loadAccounts();if(a[name]){$("accErr").textContent="帳號已存在，請登入。";return;}
- a[name]={pass:hash(pass),save:null};saveAccounts(a);account=name;showCharSelect(false);};
+ a[name]={pass:hash(pass),save:null};saveAccounts(a);account=name;localMode=false;playerName=name;showCharSelect(false);};
 $("btnLogin").onclick=()=>{const name=$("accName").value.trim(),pass=$("accPass").value;
  const a=loadAccounts();
  if(!a[name]||a[name].pass!==hash(pass)){$("accErr").textContent="帳號或密碼錯誤。";return;}
- account=name;
+ account=name;localMode=false;playerName=name;
  if(a[name].save){S=a[name].save;if(S.gender!=="female"&&S.gender!=="male")S.gender="male";enterWorld();log("歡迎回來，"+name+"！進度已載入。");}
  else showCharSelect(false);};
+function refreshLocalButton(){const rec=loadLocal();const b=$("btnLocal");if(!b)return;
+ b.textContent=(rec&&rec.save)?"本機遊玩（繼續："+(rec.name||"本機冒險者")+" Lv."+(rec.save.level||1)+"）":"本機遊玩（免帳號）";}
+$("btnLocal").onclick=()=>{const rec=loadLocal();
+ if(rec&&rec.save){localMode=true;account=null;playerName=rec.name||"本機冒險者";S=rec.save;
+  if(S.gender!=="female"&&S.gender!=="male")S.gender="male";
+  enterWorld();log("歡迎回來，"+playerName+"！本機進度已載入（只存在這台裝置）。");
+  if(!localStorageOK)log("⚠ 這台裝置無法使用本機儲存，進度只暫存，關掉頁面會消失。");}
+ else{$("localNameBox").classList.remove("hidden");$("localName").focus();}};
+$("btnLocalBack").onclick=()=>{$("localNameBox").classList.add("hidden");};
+$("btnLocalStart").onclick=()=>{localMode=true;account=null;
+ playerName=($("localName").value.trim()||"本機冒險者").slice(0,16);
+ $("localNameBox").classList.add("hidden");
+ showCharSelect(false);
+ log("本機遊玩："+playerName+"（不用帳號密碼，進度只存這台裝置，換裝置不能玩）。");};
+refreshLocalButton();
 
 /* ================= 輸入 ================= */
 const keys={};let joyVec={x:0,y:0};
