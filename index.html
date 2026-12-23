@@ -18,7 +18,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:#0a0e1a;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
 #game{position:fixed;inset:0}
-canvas{display:block}
+canvas{display:block;touch-action:none}
 .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(70,50,140,.55),rgba(5,8,20,.92) 70%);z-index:50;padding:16px;text-align:center}
 .hidden{display:none!important}
 h1.title{font-size:clamp(34px,8vw,72px);letter-spacing:.18em;text-shadow:0 0 24px #b48cff,0 0 60px #5a3fd6,0 4px 8px #000;background:linear-gradient(180deg,#fff8e0,#ffd97a 45%,#c98a2d);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1439,11 +1439,15 @@ addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
  if(e.key.toLowerCase()==="e")tryInteract();
  if(e.key===" "){e.preventDefault();jump();}});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
-let dragging=false,lastMouse=null;
-renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastMouse={x:e.clientX,y:e.clientY};});
+let dragging=false,lastMouse=null,camPitch=0.55;
+renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastMouse={x:e.clientX,y:e.clientY};
+ try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}});
 addEventListener("pointerup",()=>dragging=false);
+addEventListener("pointercancel",()=>dragging=false);
 addEventListener("pointermove",e=>{if(!dragging||!lastMouse)return;
- player.yaw-=(e.clientX-lastMouse.x)*0.005;lastMouse={x:e.clientX,y:e.clientY};});
+ player.yaw-=(e.clientX-lastMouse.x)*0.0075;
+ camPitch=Math.max(0.12,Math.min(1.25,camPitch+(e.clientY-lastMouse.y)*0.005));
+ lastMouse={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener("dblclick",()=>basicAttack());
 function jump(){if(player.pos.y<=0.05)player.velY=9.5;}
 $("btnAtk").onclick=()=>basicAttack();
@@ -1531,7 +1535,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  // 相機
  const camDist=player.riding?24:13;
  const camTarget=player.pos.clone().add(new THREE.Vector3(
-  -Math.sin(player.yaw)*camDist,7.5,-Math.cos(player.yaw)*camDist));
+  -Math.sin(player.yaw)*Math.cos(camPitch)*camDist,Math.sin(camPitch)*camDist+1.5,-Math.cos(player.yaw)*Math.cos(camPitch)*camDist));
  camera.position.lerp(camTarget,dt*5);
  camera.lookAt(player.pos.x,player.pos.y+2.2,player.pos.z);
  sun.position.set(player.pos.x+120,180,player.pos.z+60);
