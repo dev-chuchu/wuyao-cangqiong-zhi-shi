@@ -237,7 +237,7 @@ scene.background=new THREE.Color(0x87b5e8);
 scene.fog=new THREE.Fog(0xa8c4ea,90,420);
 const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,1200);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?2:2));
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
@@ -248,7 +248,7 @@ sun.position.set(120,180,60);sun.castShadow=true;
 sun.shadow.mapSize.set(innerWidth<900?1024:2048,innerWidth<900?1024:2048);
 sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=95;sun.shadow.camera.bottom=-95;sun.shadow.camera.near=20;sun.shadow.camera.far=420;sun.shadow.bias=-0.0006;
 scene.add(sun);scene.add(new THREE.HemisphereLight(0xbdd8ff,0x4a5a3a,0.75));
-addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);});
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?1.5:2));renderer.setSize(innerWidth,innerHeight);});
 
 /* 程序生成 Canvas 紋理（無外部圖片依賴） */
 function seededRand(seed){let x=seed;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};}
@@ -760,8 +760,9 @@ function shoot(from,dir,color,dmg,opts){opts=opts||{};
  const m=sph(opts.r||0.32,EMAT(color,1.2),from.x,from.y+1.4,from.z);m.castShadow=false;
  projectiles.push({mesh:m,pos:m.position,vel:dir.clone().multiplyScalar(opts.speed||26),dmg:dmg,
   friendly:opts.friendly!==false,aoe:opts.aoe||0,life:opts.life||2.2,poison:opts.poison||0,freeze:opts.freeze||0});}
-function nearestEnemy(pos,range){let best=null,bd=range;
- for(const e of enemies){const d=pos.distanceTo(e.pos);if(d<bd){bd=d;best=e;}}return best;}
+function nearestEnemy(pos,range){let best=null,bd=range*range;
+ for(const e of enemies){const dx=pos.x-e.pos.x,dz=pos.z-e.pos.z,d=dx*dx+dz*dz;
+  if(d<bd){bd=d;best=e;}}return best;}
 function damageEnemy(e,amount,opts){opts=opts||{};if(e.hp<=0)return;
  if(e.weak>0)amount*=1.5;e.hp-=amount;burst(e.pos,opts.color||0xffd97a,6);
  if(opts.poison)e.poison=Math.max(e.poison,opts.poison);
@@ -817,13 +818,16 @@ function buildSkillBar(){const bar=$("skillBar");bar.innerHTML="";
  const u=document.createElement("button");u.className="skillBtn ult";
  u.innerHTML="<span class='key'>R</span>絕招<br>"+charDef().ult[0]+"<div class='cd hidden'></div>";
  u.onclick=()=>useUlt();bar.appendChild(u);}
+let skillCdEls=null;
 function refreshSkillBar(){const btns=$("skillBar").children;
- for(let i=0;i<5;i++){if(!btns[i])continue;const cd=btns[i].querySelector(".cd");
-  if(player.skillCds[i]>0){cd.classList.remove("hidden");cd.textContent=Math.ceil(player.skillCds[i]);}
-  else cd.classList.add("hidden");}
- if(btns[5]){const cd=btns[5].querySelector(".cd");
-  if(player.ultCd>0){cd.classList.remove("hidden");cd.textContent=Math.ceil(player.ultCd);}
-  else cd.classList.add("hidden");}}
+ if(!skillCdEls||skillCdEls.length!==btns.length)
+  skillCdEls=Array.from(btns).map(b=>b.querySelector(".cd"));
+ for(let i=0;i<skillCdEls.length;i++){const cd=skillCdEls[i];if(!cd)continue;
+  const left=i<5?player.skillCds[i]:player.ultCd;
+  if(left>0){const t=String(Math.ceil(left));
+   if(cd.textContent!==t)cd.textContent=t;
+   if(cd.classList.contains("hidden"))cd.classList.remove("hidden");}
+  else if(!cd.classList.contains("hidden"))cd.classList.add("hidden");}}
 let dlgQueue=[],dlgCallback=null;
 function dialogue(speaker,text,choices){dlgQueue.push({speaker:speaker,text:text,choices:choices});showDialogue();}
 function showDialogue(){if(!dlgQueue.length){$("dialogue").classList.add("hidden");return;}
@@ -1432,6 +1436,7 @@ $("btnLogin").onclick=()=>{const name=$("accName").value.trim(),pass=$("accPass"
 /* ================= 輸入 ================= */
 const keys={};let joyVec={x:0,y:0};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
+ if(e.key.startsWith("Arrow"))e.preventDefault();
  if(!S)return;
  if(e.key>="1"&&e.key<="5")useSkill(parseInt(e.key)-1);
  if(e.key.toLowerCase()==="r")useUlt();
@@ -1439,12 +1444,13 @@ addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
  if(e.key.toLowerCase()==="e")tryInteract();
  if(e.key===" "){e.preventDefault();jump();}});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
-let dragging=false,lastMouse=null,camPitch=0.55;
-renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastMouse={x:e.clientX,y:e.clientY};
+let camPitch=0.55,dragId=null,lastMouse=null;
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(dragId!==null)return;dragId=e.pointerId;lastMouse={x:e.clientX,y:e.clientY};
  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}});
-addEventListener("pointerup",()=>dragging=false);
-addEventListener("pointercancel",()=>dragging=false);
-addEventListener("pointermove",e=>{if(!dragging||!lastMouse)return;
+addEventListener("pointerup",e=>{if(e.pointerId===dragId)dragId=null;});
+addEventListener("pointercancel",e=>{if(e.pointerId===dragId)dragId=null;});
+addEventListener("pointermove",e=>{if(e.pointerId!==dragId||!lastMouse)return;
  player.yaw-=(e.clientX-lastMouse.x)*0.0075;
  camPitch=Math.max(0.12,Math.min(1.25,camPitch+(e.clientY-lastMouse.y)*0.005));
  lastMouse={x:e.clientX,y:e.clientY};});
@@ -1453,22 +1459,36 @@ function jump(){if(player.pos.y<=0.05)player.velY=9.5;}
 $("btnAtk").onclick=()=>basicAttack();
 $("btnJump").onclick=()=>jump();
 $("btnUse").onclick=()=>tryInteract();
-(function joystick(){const joy=$("joy"),knob=$("joyKnob");let active=false;
- joy.addEventListener("touchstart",e=>{active=true;move(e);e.preventDefault();},{passive:false});
- joy.addEventListener("touchmove",e=>{if(active)move(e);e.preventDefault();},{passive:false});
- joy.addEventListener("touchend",()=>{active=false;joyVec={x:0,y:0};
-  knob.style.transform="translate(-50%,-50%)";});
- function move(e){const r=joy.getBoundingClientRect();const t=e.touches[0];
-  let dx=(t.clientX-(r.left+r.width/2))/(r.width/2),dy=(t.clientY-(r.top+r.height/2))/(r.height/2);
-  const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
-  joyVec={x:dx,y:dy};
-  knob.style.transform="translate(calc(-50% + "+dx*34+"px),calc(-50% + "+dy*34+"px))";}})();
+(function joystick(){const joy=$("joy"),knob=$("joyKnob");
+ let joyId=null,cx=0,cy=0,rad=59;
+ function setKnob(dx,dy){knob.style.transform=
+  "translate(calc(-50% + "+dx*34+"px),calc(-50% + "+dy*34+"px))";}
+ function move(e){const dx=(e.clientX-cx)/rad,dy=(e.clientY-cy)/rad;
+  const len=Math.hypot(dx,dy),ux=len>0?dx/len:0,uy=len>0?dy/len:0;
+  const clamped=Math.min(1,len);
+  setKnob(ux*clamped,uy*clamped);
+  const dz=0.12; // 死區：小偏移不亂動，超過後幅度重新映射 0~1
+  if(len<=dz){joyVec.x=0;joyVec.y=0;return;}
+  const mag=Math.min(1,(len-dz)/(1-dz));
+  joyVec.x=ux*mag;joyVec.y=uy*mag;}
+ function end(e){if(e.pointerId!==joyId)return;joyId=null;
+  joyVec.x=0;joyVec.y=0;setKnob(0,0);}
+ joy.addEventListener("pointerdown",e=>{if(joyId!==null)return;
+  joyId=e.pointerId;const r=joy.getBoundingClientRect();
+  cx=r.left+r.width/2;cy=r.top+r.height/2;rad=r.width/2;
+  try{joy.setPointerCapture(e.pointerId);}catch(_){}
+  move(e);e.preventDefault();});
+ joy.addEventListener("pointermove",e=>{if(e.pointerId===joyId){move(e);e.preventDefault();}});
+ joy.addEventListener("pointerup",end);
+ joy.addEventListener("pointercancel",end);})();
+addEventListener("blur",()=>{for(const k in keys)keys[k]=false;dragId=null;});
 let currentInteract=null;
 function tryInteract(){if(currentInteract)currentInteract.action();}
 
 /* ================= 主迴圈 ================= */
 setupWorldNPCs();
-let lastTime=performance.now(),spawnTimer=0,dayTimer=0,saveTimer=0;
+let lastTime=performance.now(),spawnTimer=0,dayTimer=0,saveTimer=0,hudTimer=0;
+const moveVel={x:0,z:0};const _camTarget=new THREE.Vector3(),_petTarget=new THREE.Vector3();
 function animate(now){requestAnimationFrame(animate);
  const dt=Math.min(0.05,(now-lastTime)/1000);lastTime=now;
  if(S&&!$("hud").classList.contains("hidden"))updateGame(dt);
@@ -1483,9 +1503,11 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   updateHUD();}
  if(saveTimer>30){saveTimer=0;saveGame(true);}
  // 晝夜
- const dayT=(S.playSeconds%240)/240;const night=isNight();
- if(!player.buffs.darkField){scene.background=new THREE.Color(night?0x141c3a:0x87b5e8);
-  scene.fog.color=new THREE.Color(night?0x1a2444:0xa8c4ea);sun.intensity=night?0.35:1.35;
+ const night=isNight();
+ if(!player.buffs.darkField){if(updateGame._night!==night){updateGame._night=night;
+   scene.background.set(night?0x141c3a:0x87b5e8);
+   scene.fog.color.set(night?0x1a2444:0xa8c4ea);}
+  sun.intensity=night?0.35:1.35;
   skyMat.uniforms.top.value.set(night?0x0a1230:0x3f7fd6);
   skyMat.uniforms.mid.value.set(night?0x24305e:0x9fd0f2);
   skyMat.uniforms.bot.value.set(night?0x3a2a52:0xf6e3bb);
@@ -1507,10 +1529,22 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  if(player.frozen>0){mx=0;mz=0;if(Math.random()<dt*3)log("被凍住了！連打方向鍵掙脫！");
   if(keys["w"]||keys["a"]||keys["s"]||keys["d"])player.frozen-=dt*2.2;}
  const len=Math.hypot(mx,mz);
- if(len>0.1){const dir=new THREE.Vector3(mx,0,mz).normalize()
-   .applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
-  player.pos.add(dir.multiplyScalar(moveSpeed()*dt*Math.min(1,len)));
-  if(player.mesh)player.mesh.rotation.y=Math.atan2(dir.x,dir.z);}
+ let wantVx=0,wantVz=0;
+ if(len>0.001){const mag=Math.min(1,len),inv=mag/len;
+  const lx=mx*inv,lz=mz*inv,cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
+  const wx=lx*cy+lz*sy,wz=-lx*sy+lz*cy; // 本地輸入旋轉到世界（同 applyAxisAngle Y）
+  const sp=moveSpeed();wantVx=wx*sp;wantVz=wz*sp;
+  if(player.mesh){const target=Math.atan2(wx,wz);
+   let diff=target-player.mesh.rotation.y;
+   diff=Math.atan2(Math.sin(diff),Math.cos(diff)); // 最短角度
+   player.mesh.rotation.y+=diff*(1-Math.exp(-dt*14));}}
+ const accelK=1-Math.exp(-dt*(len>0.001?11:13)); // 起步/停步平滑、不滑冰
+ moveVel.x+=(wantVx-moveVel.x)*accelK;
+ moveVel.z+=(wantVz-moveVel.z)*accelK;
+ if(Math.abs(moveVel.x)<0.01&&wantVx===0)moveVel.x=0;
+ if(Math.abs(moveVel.z)<0.01&&wantVz===0)moveVel.z=0;
+ player.pos.x+=moveVel.x*dt;player.pos.z+=moveVel.z*dt;
+ const moveAmt=Math.hypot(moveVel.x,moveVel.z);
  // 重力與地面
  player.velY-=26*dt;player.pos.y+=player.velY*dt;
  const gy=groundYAt(player.pos.x,player.pos.z);
@@ -1521,11 +1555,11 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  else if(player.pos.y<gy){player.pos.y=gy;player.velY=0;}
  if(player.mesh){player.mesh.position.copy(player.pos);
   player.mesh.visible=player.stealth<=0;
-  animateHumanoid(player.mesh,dt,len>0.1,false);}
+  animateHumanoid(player.mesh,dt,moveAmt>0.6,false);}
  // 小龍跟隨
- if(player.pet){const target=player.pos.clone().add(new THREE.Vector3(
-   Math.sin(player.yaw+2.4)*2.2,1.7+Math.sin(S.playSeconds*2.4)*0.3,Math.cos(player.yaw+2.4)*2.2));
-  player.petPos.lerp(target,dt*3.2);player.pet.position.copy(player.petPos);
+ if(player.pet){_petTarget.set(player.pos.x+Math.sin(player.yaw+2.4)*2.2,
+   player.pos.y+1.7+Math.sin(S.playSeconds*2.4)*0.3,player.pos.z+Math.cos(player.yaw+2.4)*2.2);
+  player.petPos.lerp(_petTarget,1-Math.exp(-dt*4));player.pet.position.copy(player.petPos);
   player.pet.rotation.y=player.yaw;}
  // 魔王混沌之力中毒光環
  if(S.charId==="demon")enemies.slice().forEach(e=>{
@@ -1534,17 +1568,19 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  if(player.buffs.transform)aoeTick(dt);
  // 相機
  const camDist=player.riding?24:13;
- const camTarget=player.pos.clone().add(new THREE.Vector3(
-  -Math.sin(player.yaw)*Math.cos(camPitch)*camDist,Math.sin(camPitch)*camDist+1.5,-Math.cos(player.yaw)*Math.cos(camPitch)*camDist));
- camera.position.lerp(camTarget,dt*5);
+ _camTarget.set(player.pos.x-Math.sin(player.yaw)*Math.cos(camPitch)*camDist,
+  player.pos.y+Math.sin(camPitch)*camDist+1.5,
+  player.pos.z-Math.cos(player.yaw)*Math.cos(camPitch)*camDist);
+ if(camera.position.distanceToSquared(_camTarget)>3600)camera.position.copy(_camTarget);
+ else camera.position.lerp(_camTarget,1-Math.exp(-dt*8));
  camera.lookAt(player.pos.x,player.pos.y+2.2,player.pos.z);
  sun.position.set(player.pos.x+120,180,player.pos.z+60);
  sun.target.position.copy(player.pos);sun.target.updateMatrixWorld();
  // 互動提示
  currentInteract=null;let bestD=1e9;
- for(const it of interactables){if(it.cond&&!it.cond())continue;
-  const d=Math.hypot(player.pos.x-it.x,player.pos.z-it.z);
-  if(d<it.radius&&d<bestD){bestD=d;currentInteract=it;}}
+ for(const it of interactables){const dx=player.pos.x-it.x,dz=player.pos.z-it.z;
+  const d2=dx*dx+dz*dz;if(d2>=it.radius*it.radius||d2>=bestD)continue;
+  if(it.cond&&!it.cond())continue;bestD=d2;currentInteract=it;}
  if(currentInteract){$("interactTip").classList.remove("hidden");
   $("interactTip").textContent="E："+currentInteract.label;}
  else $("interactTip").classList.add("hidden");
@@ -1567,8 +1603,9 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
     if(targetAlly){targetAlly.hp-=e.dmg;if(targetAlly.hp<=0){scene.remove(targetAlly.mesh);
       allies=allies.filter(a=>a!==targetAlly);log(targetAlly.name+"倒下了。");}}
     else damagePlayer(e.dmg,e);}}
-  e.mesh.position.copy(e.pos);animateHumanoid(e.mesh,dt,dist>2.6,e.atkCd>0.95);
-  if(e.bar)e.bar.lookAt(camera.position);});
+  e.mesh.position.copy(e.pos);
+  if(dist<75){animateHumanoid(e.mesh,dt,dist>2.6&&dist<46,e.atkCd>0.95);
+   if(e.bar)e.bar.lookAt(camera.position);}});
  // 盟友AI
  allies.slice().forEach(a=>{a.atkCd-=dt;
   if(a.life>0){a.life-=dt;if(a.life<=0){scene.remove(a.mesh);allies=allies.filter(x=>x!==a);return;}}
@@ -1582,7 +1619,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   else if(e&&a.atkCd<=0){a.atkCd=0.9;damageEnemy(e,a.dmg);a.mesh.userData.atkAnim=1;}
   a.mesh.position.copy(a.pos);animateHumanoid(a.mesh,dt,dist>want,false);});
  // 投射物
- projectiles=projectiles.filter(p=>{p.life-=dt;p.pos.add(p.vel.clone().multiplyScalar(dt));
+ projectiles=projectiles.filter(p=>{p.life-=dt;p.pos.addScaledVector(p.vel,dt);
   let dead=p.life<=0||p.pos.y<-4;
   if(!dead&&p.friendly){const e=nearestEnemy(p.pos,p.aoe?3.4:1.9);
    if(e){damageEnemy(e,p.dmg,{poison:p.poison,freeze:p.freeze});dead=true;}}
@@ -1599,7 +1636,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
    scene.remove(f.mesh);return false;}return true;});
  // 粒子
  particles=particles.filter(p=>{p.life-=dt;p.vel.y-=9*dt;
-  p.mesh.position.add(p.vel.clone().multiplyScalar(dt));
+  p.mesh.position.addScaledVector(p.vel,dt);
   if(p.life<=0){scene.remove(p.mesh);return false;}return true;});
  // 神獸動畫＋城堡陷阱
  Object.values(beastMeshes).forEach((m,i)=>{m.position.y=(i===0||i===4?6:0)+Math.sin(S.playSeconds*0.8+i)*0.7;});
@@ -1618,7 +1655,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
     miniBoss:Math.random()<0.12,color:0x7a4a5e,horns:Math.random()<0.4,
     scale:Math.random()<0.12?1.7:1});}}
  trialCheck();
- if(Math.floor(S.playSeconds)%2===0)updateHUD();
+ hudTimer-=dt;if(hudTimer<=0){hudTimer=0.25;updateHUD();}
 }
 let transformTick=0;
 function aoeTick(dt){transformTick-=dt;if(transformTick>0)return;transformTick=0.8;
