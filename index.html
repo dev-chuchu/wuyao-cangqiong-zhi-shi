@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>五曜蒼穹之誓</title>
+<title>五曜蒼穹之誓｜聖誕禮物版</title>
 <script>
 /* Three.js r128 內嵌，避免 CDN 載入失敗導致無法註冊/遊玩 */
 /**
@@ -94,8 +94,10 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
 <div id="titleScreen" class="overlay">
   <h1 class="title">五曜蒼穹之誓</h1>
   <div class="subtitle">崩 壞 的 洛 維 亞 ・ 第 一 章</div>
+  <div class="subtitle" style="color:#ffe9a8;font-size:clamp(15px,2.6vw,21px);margin-top:8px">🎄 聖誕禮物版 🎁</div>
   <div class="panel">
     <h2>冒險者帳號</h2>
+    <p class="small" style="color:#ffe9a8;text-align:center">🎁 老大，聖誕快樂！禮物已送到起源地下城水晶旁，進入遊戲後走過去按 E／互動領取。</p>
     <input type="text" id="accName" placeholder="使用者名稱（至少2字）" autocomplete="username">
     <input type="password" id="accPass" placeholder="密碼（至少4字）" autocomplete="current-password">
     <div class="err" id="accErr"></div>
@@ -228,7 +230,7 @@ function defaultState(charId,gender){return{
  lightUnlocked:false,lightShards:0,restore:{},
  blueprints:{},castle:null,soldiers:[],traps:[],treasure:0,
  stones:{},dragonForm:"小龍",dragonEvoLevel:0,elements:{},
- playSeconds:0,gameDay:1,ending:""
+ playSeconds:0,gameDay:1,ending:"",christmasGift2026:false
 };}
 VILLAGES.forEach(v=>{});
 function villageState(id){if(!S.villages[id])S.villages[id]={crisis:0,crisisDone:false,gates:0,bossDone:false,beastDone:false,elderMet:false,attacked:false};return S.villages[id];}
@@ -1080,7 +1082,19 @@ let enemies=[],allies=[],projectiles=[],particles=[],interactables=[],floaters=[
 function charDef(){return CHARACTERS[S.charId];}
 function charGender(){return (S&&S.gender==="female")?"female":"male";} // 舊存檔無性別欄位→預設男
 /* 真3D角色模型（repo多檔載入；GLB 3.8MB不內嵌base64，GitHub Pages相對路徑可載，file://或CDN失敗時保留幾何fallback） */
-const GLB_MODELS={"dragon_male":"models/dragon-knight-male-selfmade-v5.glb"};
+const GLB_MODELS={
+ "dragon_male":"models/dragon-knight-male-selfmade-v5.glb",
+ "dragon_female":"models/dragon-knight-female-v11.glb",
+ "necro_male":"models/necromancer-male-v10clean.glb",
+ "necro_female":"models/necromancer-female-v10clean.glb",
+ "elf_male":"models/dark-elf-male-v10clean.glb",
+ "elf_female":"models/dark-elf-female-v10clean.glb",
+ "demon_male":"models/demon-male-v10clean.glb",
+ "demon_female":"models/demon-female-v10clean.glb",
+ "lightGood_male":"models/light-good-male-v10clean.glb",
+ "lightGood_female":"models/light-good-female-v10clean.glb",
+ "lightEvil_male":"models/light-evil-male-v10clean.glb",
+ "lightEvil_female":"models/light-evil-female-v10clean.glb"};
 const _glbCache={};
 function loadGLBModel(key,onOk,onErr){
  if(_glbCache[key]){onOk(_glbCache[key].clone(true));return;}
@@ -1132,19 +1146,30 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
   opts=Object.assign({},opts,{style:"skeleton",main:0x4a3a5e,sub:0x2c2038,dark:0x181020,
    trim:0xc9a83a,orbitals:4});modelScale=1.16;}
  player.mesh=humanoid(opts.main,modelScale,opts);scene.add(player.mesh);
- if(S.charId==="dragon"&&!female){ // 男龍騎士：真3D V5取代幾何模型（先顯示fallback，載入成功才換）
-  const fallback=player.mesh,container=new THREE.Group();
+ const glbKey=S.charId+"_"+charGender();
+ if(GLB_MODELS[glbKey]&&!(S.charId==="necro"&&player.buffs.transform)){ // 真3D取代幾何模型（先顯示fallback，載入成功才換；檔案未到或載入失敗不弄壞遊戲）
+  const fallback=player.mesh,container=new THREE.Group(),wantChar=S.charId,wantGender=charGender();
   container.userData=fallback.userData;container.rotation.y=fallback.rotation.y;
   scene.remove(fallback);container.add(fallback);player.mesh=container;scene.add(container);
-  loadGLBModel("dragon_male",model=>{
-   if(player.mesh!==container||S.charId!=="dragon"||charGender()!=="male")return;
+  loadGLBModel(glbKey,model=>{
+   if(player.mesh!==container||S.charId!==wantChar||charGender()!==wantGender)return;
    const inner=new THREE.Group();inner.add(model);
-   model.scale.setScalar(1.12);model.position.set(-0.1,0.062,0.12); // 高2.145*1.12≈2.40與其他角色一致、腳踩地面、正面+Z
+   if(glbKey==="dragon_male"){
+    model.scale.setScalar(1.12);model.position.set(-0.1,0.062,0.12); // 已驗收尺寸：高約2.40、腳踩地面、正面+Z
+   }else if(glbKey==="dragon_female"){
+    model.scale.setScalar(1.29);model.position.set(0.16,0,0); // v11高1.8→約2.32；小龍在右側，身體往右校正置中
+   }else{
+    const bb=new THREE.Box3().setFromObject(model),size=new THREE.Vector3(),center=new THREE.Vector3();
+    bb.getSize(size);bb.getCenter(center);
+    const targetH=(wantChar==="demon"?2.52:(wantChar.indexOf("light")===0?2.46:2.36))*(wantGender==="female"?0.97:1);
+    const sc=size.y>0.01?targetH/size.y:1;model.scale.setScalar(sc);
+    model.position.set(-center.x*sc,-bb.min.y*sc,-center.z*sc);
+   }
    container.remove(fallback);container.add(inner);
    if(fallback.userData.auraFx){const af=fallback.userData.auraFx;inner.add(af.ring);inner.add(af.ring2);inner.add(af.pts);}
    container.userData={isGLB:true,inner:inner,baseInnerY:0,atkAnim:0,idlePhase:0,walkPhase:0,auraFx:fallback.userData.auraFx};
-   if(typeof log==="function")log("男龍騎士真3D模型載入完成！");
-  },err=>{console.warn("男龍騎士GLB載入失敗，保留幾何模型",err);});
+   if(typeof log==="function")log(charDef().name+"真3D模型載入完成！");
+  },err=>{console.warn(glbKey+" GLB載入失敗，保留備用模型",err);});
  }
  if(player.pet){scene.remove(player.pet);player.pet=null;}
  if(S.charId==="dragon"){player.pet=dragonPetModel(S.dragonForm,S.level);scene.add(player.pet);
@@ -1316,6 +1341,25 @@ function setupWorldNPCs(){
  // 起源長老
  npcAt(6,ORIGIN.z-6,0xe8dcc0,{hood:0x8a7a5a});
  addInteract(6,ORIGIN.z-6,4,"與起源長老說話",originElderTalk);
+ // 🎄 聖誕禮物：起源地下城水晶旁的聖誕樹與禮物盒（每個存檔領一次）
+ (function christmasGift(){
+  const gx=-8,gz=ORIGIN.z-10,g=new THREE.Group();g.position.set(gx,0,gz);scene.add(g);
+  cyl(0.32,0.45,1.5,0x6a4426,0,0.75,0,g,10);
+  cone(2.5,3.4,0x1f6b3a,0,3.0,0,g);cone(1.9,2.9,0x27854a,0,4.7,0,g);cone(1.25,2.3,0x2f9e57,0,6.25,0,g);
+  sph(0.34,EMAT(0xffe97a,1.9),0,7.65,0,g);
+  const bulbColors=[0xff4d5e,0xffd94d,0x4db8ff,0xff8ad8,0x7dff8a];
+  for(let i=0;i<42;i++){const a=i*2.399,y=1.9+(i%14)*0.36,r=2.25-(y-1.9)*0.24;
+   const b=sph(0.13,EMAT(bulbColors[i%bulbColors.length],1.55),Math.cos(a)*r,y,Math.sin(a)*r,g);b.castShadow=false;}
+  const gift=new THREE.Group();gift.position.set(2.7,0,1.3);gift.rotation.y=0.45;g.add(gift);
+  box(1.45,1.05,1.45,0xc6283c,0,0.53,0,gift);box(1.58,0.28,1.58,0xe23b4e,0,1.18,0,gift);
+  box(0.3,1.12,1.52,EMAT(0xffd94d,0.75),0,0.58,0,gift);box(1.52,1.12,0.3,EMAT(0xffd94d,0.75),0,0.58,0,gift);
+  const light=new THREE.PointLight(0xffd98a,1.35,24);light.position.set(0,4.6,0);g.add(light);
+  addInteract(gx+2.7,gz+1.3,4.5,"🎁 領取聖誕禮物",()=>{
+   if(S.christmasGift2026){dialogue("🎄 聖誕樹","聖誕禮物已經領過了。老大，聖誕快樂，願五曜與你同行！");return;}
+   S.christmasGift2026=true;S.gold+=2026;S.ancient+=100;S.materials+=25;S.skillStones+=3;S.hp=S.maxHp;
+   dialogue("🎁 聖誕禮物","老大，聖誕快樂！你得到 2026 金幣、100 枚古銅幣、25 份材料、3 顆技能石，HP 已回滿。這是永恆征服者團送你的聖誕禮物——《五曜蒼穹之誓》！");
+   log("🎁 聖誕禮物領取完成：2026金幣、100古銅幣、25材料、3技能石。");updateHUD();saveGame(true);});
+ })();
  npcAt(-14,ORIGIN.z+8,0x7a9d6b,{}); // 商店
  addInteract(-14,ORIGIN.z+8,4,"商店（買藥水/材料）",()=>openShop("地下城商店"));
  npcAt(14,ORIGIN.z+12,0x6b8aad,{});
