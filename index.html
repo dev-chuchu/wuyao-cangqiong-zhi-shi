@@ -17,10 +17,10 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;overflow:hidden;background:#0a0e1a;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
-#game{position:fixed;inset:0}
+:root{--stageW:min(100vw,177.7778vh);--stageH:min(56.25vw,100vh)}html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
+#game{position:fixed;left:50%;top:50%;width:var(--stageW);height:var(--stageH);transform:translate(-50%,-50%);overflow:hidden;background:#0a0e1a;box-shadow:0 0 0 1px rgba(255,217,122,.35)}#rotateHint{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.75);border:1px solid #ffd97a;border-radius:999px;padding:6px 14px;font-size:13px;white-space:nowrap}@media(orientation:portrait){#rotateHint{display:block}}
 canvas{display:block;touch-action:none}
-.overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(70,50,140,.55),rgba(5,8,20,.92) 70%);z-index:50;padding:16px;text-align:center}
+.overlay{position:fixed;left:50%;top:50%;width:var(--stageW);height:var(--stageH);transform:translate(-50%,-50%);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(70,50,140,.55),rgba(5,8,20,.92) 70%);z-index:50;padding:16px;text-align:center}
 .hidden{display:none!important}
 h1.title{font-size:clamp(34px,8vw,72px);letter-spacing:.18em;text-shadow:0 0 24px #b48cff,0 0 60px #5a3fd6,0 4px 8px #000;background:linear-gradient(180deg,#fff8e0,#ffd97a 45%,#c98a2d);-webkit-background-clip:text;background-clip:text;color:transparent}
 .subtitle{margin:10px 0 26px;color:#cfd8ff;letter-spacing:.35em;font-size:clamp(12px,2.4vw,17px)}
@@ -50,7 +50,7 @@ input[type=text],input[type=password]{width:100%;padding:11px 13px;margin:6px 0;
 .genderBtn{flex:1;padding:10px 0;border-radius:9px;border:2px solid #7a86c9;background:rgba(40,48,96,.85);color:#fff;font-size:16px;cursor:pointer;letter-spacing:.2em}
 .genderBtn:hover{border-color:#ffd97a;filter:brightness(1.25)}
 .charCard .skills{margin-top:8px;font-size:12.5px;color:#ffe9a8;line-height:1.6}
-#hud{position:fixed;inset:0;pointer-events:none;z-index:20}
+#hud{position:fixed;left:50%;top:50%;width:var(--stageW);height:var(--stageH);transform:translate(-50%,-50%);overflow:hidden;pointer-events:none;z-index:20}
 #bars{position:absolute;top:16px;left:100px;width:min(300px,42vw)}
 .barWrap{background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.65);border-radius:9px;height:22px;margin-bottom:5px;position:relative;overflow:hidden}
 .barFill{height:100%;transition:width .2s}
@@ -70,7 +70,7 @@ input[type=text],input[type=password]{width:100%;padding:11px 13px;margin:6px 0;
 #log div{opacity:.95}
 #menuBtns{position:absolute;top:14px;right:16px;display:flex;flex-direction:row;gap:8px;pointer-events:auto}
 #menuBtns button{width:56px;height:56px;padding:4px;border-radius:50%;border:2px solid rgba(255,217,122,.8);background:rgba(16,20,44,.72);color:#fff;cursor:pointer;font-size:13px}
-#dialogue{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:min(640px,94vw);background:rgba(10,13,30,.94);border:1px solid #ffd97a;border-radius:14px;padding:16px 20px;z-index:40}
+#dialogue{position:fixed;left:50%;bottom:calc(50vh - var(--stageH)/2 + 110px);transform:translateX(-50%);width:min(640px,94vw);background:rgba(10,13,30,.94);border:1px solid #ffd97a;border-radius:14px;padding:16px 20px;z-index:40}
 #dialogue .speaker{color:#ffe9a8;font-weight:bold;margin-bottom:6px;letter-spacing:.1em}
 #dialogue .text{line-height:1.7;font-size:16px}
 #dialogue .choices{margin-top:12px;text-align:right}
@@ -78,14 +78,14 @@ input[type=text],input[type=password]{width:100%;padding:11px 13px;margin:6px 0;
 #bossBar .name{font-size:18px;letter-spacing:.25em;text-shadow:0 0 10px #f00,0 2px 3px #000;margin-bottom:4px}
 #bossBar .barWrap{height:16px}
 #bossFill{background:linear-gradient(90deg,#8b0000,#ff2222)}
-#joy{position:fixed;left:26px;bottom:34px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.09);border:2px solid rgba(255,255,255,.35);z-index:30;touch-action:none}
+#joy{position:fixed;left:calc(50vw - var(--stageW)/2 + 26px);bottom:calc(50vh - var(--stageH)/2 + 34px);width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.09);border:2px solid rgba(255,255,255,.35);z-index:30;touch-action:none}
 #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35);transform:translate(-50%,-50%)}
-.touchBtn{position:fixed;right:20px;width:62px;height:62px;border-radius:50%;background:rgba(122,92,255,.55);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:14px;z-index:30}
-#btnAtk{bottom:170px}#btnJump{bottom:96px;right:96px}#btnUse{bottom:96px}
+.touchBtn{position:fixed;right:calc(50vw - var(--stageW)/2 + 20px);width:62px;height:62px;border-radius:50%;background:rgba(122,92,255,.55);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:14px;z-index:30}
+#btnAtk{bottom:calc(50vh - var(--stageH)/2 + 170px)}#btnJump{bottom:calc(50vh - var(--stageH)/2 + 96px);right:calc(50vw - var(--stageW)/2 + 96px)}#btnUse{bottom:calc(50vh - var(--stageH)/2 + 96px)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:left}
 .small{font-size:13px;color:#b9c2e8;line-height:1.6}
-@media(min-width:900px){#joy,.touchBtn{display:none}}
+@media(pointer:fine) and (min-width:900px){#joy,.touchBtn{display:none!important}}
 
 #minimap{position:absolute;top:84px;right:16px;width:132px;height:132px;border-radius:50%;border:3px solid rgba(255,217,122,.9);background:radial-gradient(circle,#9fd08a 0%,#5e9a52 55%,#3d6b3a 100%);box-shadow:0 0 16px rgba(0,0,0,.45);overflow:hidden}
 #minimap canvas{width:100%;height:100%}
@@ -98,7 +98,7 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
 </style>
 </head>
 <body>
-<div id="game"></div>
+<div id="game"></div><div id="rotateHint">請把手機橫過來，16:9 橫向遊玩</div>
 
 <div id="titleScreen" class="overlay">
   <h1 class="title">五曜蒼穹之誓</h1>
@@ -111,7 +111,7 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
     <button class="btn gold" id="btnLogin">登入</button>
     <button class="btn" id="btnRegister">註冊新帳號</button>
     <div style="border-top:1px solid rgba(255,255,255,.25);margin:14px 0 10px"></div>
-    <button class="btn" id="btnLocal">本機遊玩（免帳號）</button>
+    <button class="btn" id="btnLocal">本機遊玩（免帳號）</button><button class="btn gold" id="btnLandscape">16:9 橫向全螢幕</button>
     <div id="localNameBox" class="hidden">
       <input type="text" id="localName" placeholder="設定你的名字（可略過）" maxlength="16">
       <button class="btn gold" id="btnLocalStart">開始本機遊玩</button>
@@ -277,10 +277,10 @@ function addAlignment(goodDelta,evilDelta,reason){ // 每次增減10~1000，最�
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87b5e8);
 scene.fog=new THREE.Fog(0xa8c4ea,80,340);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,700);
+const stageEl=document.getElementById("game");const stageSize=()=>({w:Math.max(320,stageEl.clientWidth),h:Math.max(180,stageEl.clientHeight)});const camera=new THREE.PerspectiveCamera(60,16/9,0.1,700);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?1.25:1.5));
-renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,stageSize().w<900?1.25:1.5));
+renderer.setSize(stageSize().w,stageSize().h);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
@@ -290,7 +290,7 @@ sun.position.set(120,180,60);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;sun.shadow.camera.near=20;sun.shadow.camera.far=420;sun.shadow.bias=-0.0006;
 scene.add(sun);scene.add(new THREE.HemisphereLight(0xbdd8ff,0x4a5a3a,0.75));
-addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?1.25:1.5));renderer.setSize(innerWidth,innerHeight);});
+addEventListener("resize",()=>{const s=stageSize();camera.aspect=16/9;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,s.w<900?1.25:1.5));renderer.setSize(s.w,s.h);});document.getElementById("btnLandscape").onclick=async()=>{try{await document.documentElement.requestFullscreen();}catch(e){}try{await screen.orientation.lock("landscape");}catch(e){}};
 
 /* 程序生成 Canvas 紋理（無外部圖片依賴） */
 function seededRand(seed){let x=seed;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};}
@@ -1959,7 +1959,7 @@ function startGame(charId,gender){S=defaultState(charId,gender);player.pos.set(-
  saveGame(true);}
 function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").classList.add("hidden");
  $("hud").classList.remove("hidden");
- if(innerWidth<900){$("joy").classList.remove("hidden");
+ if(matchMedia("(pointer:coarse)").matches){$("joy").classList.remove("hidden");
   ["btnAtk","btnJump","btnUse"].forEach(id=>$(id).classList.remove("hidden"));}
  buildPlayerModel();buildSkillBar();updateHUD();updateQuest();
  player.pos.set(S.pos[0],S.pos[1]||0,S.pos[2]);if(S.zone==="origin"&&S.tutorial===0)player.yaw=2.75;}
