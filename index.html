@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>五曜蒼穹之誓</title>
 <script>
 /* Three.js r128 內嵌，避免 CDN 載入失敗導致無法註冊/遊玩 */
@@ -17,7 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--stageW:min(100vw,177.7778vh);--stageH:min(56.25vw,100vh)}html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
+:root{--stageW:min(100vw,177.7778vh);--stageH:min(56.25vw,100vh);--stageW:min(100dvw,177.7778dvh);--stageH:min(56.25dvw,100dvh);--safeR:env(safe-area-inset-right,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--btn:clamp(48px,13dvh,60px);--btnUlt:clamp(60px,16dvh,76px);--btnAtk:clamp(68px,19dvh,88px);--cx:calc(14px + var(--btnAtk)/2);--ri:calc(var(--btnAtk)/2 + var(--btn)*0.66 + 10px);--ro:calc(var(--ri) + var(--btn) + 12px)}html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#fff}
 #game{position:fixed;left:50%;top:50%;width:var(--stageW);height:var(--stageH);transform:translate(-50%,-50%);overflow:hidden;background:#0a0e1a;box-shadow:0 0 0 1px rgba(255,217,122,.35)}#rotateHint{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.75);border:1px solid #ffd97a;border-radius:999px;padding:6px 14px;font-size:13px;white-space:nowrap}@media(orientation:portrait){#rotateHint{display:block}}
 canvas{display:block;touch-action:none}
 .overlay{position:fixed;left:50%;top:50%;width:var(--stageW);height:var(--stageH);transform:translate(-50%,-50%);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(70,50,140,.55),rgba(5,8,20,.92) 70%);z-index:50;padding:16px;text-align:center}
@@ -60,9 +60,9 @@ input[type=text],input[type=password]{width:100%;padding:11px 13px;margin:6px 0;
 #info{position:absolute;top:80px;right:16px;text-align:right;font-size:14px;text-shadow:0 1px 3px #000;line-height:1.6}
 #quest{position:absolute;top:118px;left:14px;max-width:min(340px,60vw);background:rgba(10,14,32,.66);border-left:3px solid #ffd97a;border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.55}
 #quest b{color:#ffe9a8}
-#skillBar{position:absolute;bottom:22px;right:22px;display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
-.skillBtn{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(90,160,255,.85),rgba(16,32,84,.92));border:2px solid rgba(190,225,255,.9);box-shadow:0 0 14px rgba(80,170,255,.55);color:#fff;font-size:11px;cursor:pointer;position:relative;overflow:hidden;padding:2px;line-height:1.25}
-.skillBtn.ult{width:84px;height:84px;border-color:#ffd97a;background:radial-gradient(circle at 35% 30%,rgba(255,217,122,.9),rgba(90,60,8,.95));box-shadow:0 0 18px rgba(255,205,90,.7)}
+#skillBar{position:absolute;bottom:var(--safeB);right:var(--safeR);width:calc(var(--cx) + var(--ro) + var(--btn));height:calc(var(--cx) + var(--ro) + var(--btn));pointer-events:none}
+.skillBtn{position:absolute;width:var(--btn);height:var(--btn);pointer-events:auto;touch-action:manipulation;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(90,160,255,.85),rgba(16,32,84,.92));border:2px solid rgba(190,225,255,.9);box-shadow:0 0 14px rgba(80,170,255,.55);color:#fff;font-size:clamp(10px,2.8dvh,12px);cursor:pointer;overflow:hidden;padding:2px;line-height:1.25}
+.skillBtn.ult{width:var(--btnUlt);height:var(--btnUlt);border-color:#ffd97a;background:radial-gradient(circle at 35% 30%,rgba(255,217,122,.9),rgba(90,60,8,.95));box-shadow:0 0 18px rgba(255,205,90,.7)}
 .skillBtn .cd{position:absolute;inset:0;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;font-size:18px}
 .skillBtn .key{position:absolute;top:2px;left:5px;font-size:10px;color:#aebaff}
 #interactTip{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:8px 18px;border-radius:20px;font-size:15px;border:1px solid #ffd97a}
@@ -78,10 +78,10 @@ input[type=text],input[type=password]{width:100%;padding:11px 13px;margin:6px 0;
 #bossBar .name{font-size:18px;letter-spacing:.25em;text-shadow:0 0 10px #f00,0 2px 3px #000;margin-bottom:4px}
 #bossBar .barWrap{height:16px}
 #bossFill{background:linear-gradient(90deg,#8b0000,#ff2222)}
-#joy{position:fixed;left:calc(50vw - var(--stageW)/2 + 26px);bottom:calc(50vh - var(--stageH)/2 + 34px);width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.09);border:2px solid rgba(255,255,255,.35);z-index:30;touch-action:none}
+#joy{position:fixed;left:calc(50dvw - var(--stageW)/2 + 26px + var(--safeL));bottom:calc(50dvh - var(--stageH)/2 + 26px + var(--safeB));width:clamp(108px,30dvh,132px);height:clamp(108px,30dvh,132px);border-radius:50%;background:rgba(255,255,255,.09);border:2px solid rgba(255,255,255,.35);z-index:30;touch-action:none}
 #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35);transform:translate(-50%,-50%)}
-.touchBtn{position:fixed;right:calc(50vw - var(--stageW)/2 + 20px);width:62px;height:62px;border-radius:50%;background:rgba(122,92,255,.55);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:14px;z-index:30}
-#btnAtk{bottom:calc(50vh - var(--stageH)/2 + 170px)}#btnJump{bottom:calc(50vh - var(--stageH)/2 + 96px);right:calc(50vw - var(--stageW)/2 + 96px)}#btnUse{bottom:calc(50vh - var(--stageH)/2 + 96px)}
+.touchBtn{position:fixed;border-radius:50%;background:rgba(122,92,255,.55);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:14px;z-index:30;touch-action:manipulation}
+#btnAtk{width:var(--btnAtk);height:var(--btnAtk);font-size:17px;font-weight:bold;right:calc(50dvw - var(--stageW)/2 + var(--safeR) + 14px);bottom:calc(50dvh - var(--stageH)/2 + var(--safeB) + 14px)}#btnJump{width:calc(var(--btn)*1.08);height:calc(var(--btn)*1.08);right:calc(50dvw - var(--stageW)/2 + var(--safeR) + var(--cx) + var(--ri) - var(--btn)*0.54);bottom:calc(50dvh - var(--stageH)/2 + var(--safeB) + var(--cx) - var(--btn)*0.54)}#btnUse{width:calc(var(--btn)*1.08);height:calc(var(--btn)*1.08);right:calc(50dvw - var(--stageW)/2 + var(--safeR) + var(--cx) - var(--btn)*0.54);bottom:calc(50dvh - var(--stageH)/2 + var(--safeB) + var(--cx) + var(--ri) - var(--btn)*0.54)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:left}
 .small{font-size:13px;color:#b9c2e8;line-height:1.6}
@@ -90,11 +90,14 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
 #minimap{position:absolute;top:84px;right:16px;width:132px;height:132px;border-radius:50%;border:3px solid rgba(255,217,122,.9);background:radial-gradient(circle,#9fd08a 0%,#5e9a52 55%,#3d6b3a 100%);box-shadow:0 0 16px rgba(0,0,0,.45);overflow:hidden}
 #minimap canvas{width:100%;height:100%}
 #mapName{position:absolute;top:222px;right:16px;width:132px;text-align:center;background:rgba(10,14,32,.78);border:1px solid rgba(255,217,122,.7);border-radius:6px;padding:3px 0;font-size:14px}
-#skillBar .skillBtn:nth-child(1){transform:translate(-6px,-118px)}
-#skillBar .skillBtn:nth-child(2){transform:translate(-52px,-64px)}
-#skillBar .skillBtn:nth-child(3){transform:translate(-84px,-6px)}
-#skillBar .skillBtn:nth-child(4){transform:translate(-46px,34px)}
-#skillBar .skillBtn:nth-child(5){transform:translate(6px,-128px)}
+/* 右下拇指區弧形：主攻(觸控)最大靠右下角，跳/互動/絕招內圈，5招外圈等距弧，right/bottom錨定等比縮放 */
+#skillBar .skillBtn:nth-child(1){right:calc(var(--cx) + var(--ro) - var(--btn)/2);bottom:calc(var(--cx) - var(--btn)/2)}
+#skillBar .skillBtn:nth-child(2){right:calc(var(--cx) + var(--ro)*0.924 - var(--btn)/2);bottom:calc(var(--cx) + var(--ro)*0.383 - var(--btn)/2)}
+#skillBar .skillBtn:nth-child(3){right:calc(var(--cx) + var(--ro)*0.707 - var(--btn)/2);bottom:calc(var(--cx) + var(--ro)*0.707 - var(--btn)/2)}
+#skillBar .skillBtn:nth-child(4){right:calc(var(--cx) + var(--ro)*0.383 - var(--btn)/2);bottom:calc(var(--cx) + var(--ro)*0.924 - var(--btn)/2)}
+#skillBar .skillBtn:nth-child(5){right:calc(var(--cx) - var(--btn)/2);bottom:calc(var(--cx) + var(--ro) - var(--btn)/2)}
+#skillBar .skillBtn:nth-child(6){right:calc(var(--cx) + var(--ri)*0.707 - var(--btnUlt)/2);bottom:calc(var(--cx) + var(--ri)*0.707 - var(--btnUlt)/2)}
+@media(pointer:fine){#skillBar .skillBtn:nth-child(6){right:14px;bottom:14px}}
 </style>
 </head>
 <body>
@@ -1103,14 +1106,26 @@ const GLB_MODELS={
  "lightEvil_male":"models/light-evil-male-v10clean.glb",
  "lightEvil_female":"models/light-evil-female-v10clean.glb"};
 const _glbCache={};
+/* SkinnedMesh不能直接.clone(true)：複製出的mesh骨架仍指向未進場景的原骨骼，本體會被壓扁在地面看不見。
+   這裡做SkeletonUtils.clone等效處理：把骨架重新綁到複製出的骨骼，並關閉frustumCulled避免bounding sphere誤裁。 */
+function cloneGLBModel(src){
+ const clone=src.clone(true),srcNodes=[],cloneNodes=[];
+ src.traverse(o=>srcNodes.push(o));clone.traverse(o=>cloneNodes.push(o));
+ const map=new Map();srcNodes.forEach((o,i)=>map.set(o,cloneNodes[i]));
+ srcNodes.forEach((o,i)=>{const c=cloneNodes[i];
+  if(c.isMesh){c.frustumCulled=false;c.castShadow=true;c.receiveShadow=false;}
+  if(o.isSkinnedMesh&&o.skeleton){
+   const bones=o.skeleton.bones.map(b=>map.get(b)||b);
+   c.bind(new THREE.Skeleton(bones,o.skeleton.boneInverses),o.bindMatrix);}});
+ return clone;}
 function loadGLBModel(key,onOk,onErr){
- if(_glbCache[key]){onOk(_glbCache[key].clone(true));return;}
+ if(_glbCache[key]){onOk(cloneGLBModel(_glbCache[key]));return;}
  if(typeof THREE.GLTFLoader!=="function"){onErr(new Error("GLTFLoader未載入"));return;}
  new THREE.GLTFLoader().load(GLB_MODELS[key],gltf=>{
   const model=gltf.scene;
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;
+  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true;o.receiveShadow=false;
    if(o.material){o.material.side=THREE.DoubleSide;}}});
-  _glbCache[key]=model;onOk(model.clone(true));
+  _glbCache[key]=model;onOk(cloneGLBModel(model));
  },undefined,onErr);}
 function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
  const female=charGender()==="female";
@@ -1162,9 +1177,9 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
    if(player.mesh!==container||S.charId!==wantChar||charGender()!==wantGender)return;
    const inner=new THREE.Group();inner.add(model);
    if(glbKey==="dragon_male"){
-    model.scale.setScalar(1.12);model.position.set(-0.1,0.062,0.12); // 已驗收尺寸：高約2.40、腳踩地面、正面+Z
+    model.scale.setScalar(2.55);model.position.set(0,1.18,0); // 綁骨GLB原生高約0.94、原點在身體中心：放大至高約2.39、腳踩地面
    }else if(glbKey==="dragon_female"){
-    model.scale.setScalar(1.29);model.position.set(0.16,0,0); // v11高1.8→約2.32；小龍在右側，身體往右校正置中
+    model.scale.setScalar(2.46);model.position.set(0,1.13,0); // 原生高約0.94→高約2.32、腳踩地面
    }else{
     const bb=new THREE.Box3().setFromObject(model),size=new THREE.Vector3(),center=new THREE.Vector3();
     bb.getSize(size);bb.getCenter(center);
@@ -1172,6 +1187,7 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
     const sc=size.y>0.01?targetH/size.y:1;model.scale.setScalar(sc);
     model.position.set(-center.x*sc,-bb.min.y*sc,-center.z*sc);
    }
+    {const _bb=new THREE.Box3().setFromObject(model),_sz=new THREE.Vector3();_bb.getSize(_sz);window.__glbBox={key:glbKey,size:_sz.toArray(),min:_bb.min.toArray(),max:_bb.max.toArray()};}
    container.remove(fallback);container.add(inner);
    if(fallback.userData.auraFx){const af=fallback.userData.auraFx;inner.add(af.ring);inner.add(af.ring2);inner.add(af.pts);}
    container.userData={isGLB:true,inner:inner,baseInnerY:0,atkAnim:0,idlePhase:0,walkPhase:0,auraFx:fallback.userData.auraFx};
