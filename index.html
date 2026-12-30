@@ -760,12 +760,22 @@ function humanoid(color,scale,opts){opts=opts||{};const g=new THREE.Group();
  g.userData.idlePhase=Math.random()*6.28;g.userData.baseY=g.position.y;
  return g;}
 function animateHumanoid(g,dt,moving,attacking,airborne){if(!g)return;const u=g.userData;
- if(u.isGLB&&u.inner){ // 真3D模型無骨骼：整體程序動畫（移動起伏/前傾/側 sway/攻擊旋身），不假裝骨骼動畫
+ if(u.isGLB&&u.inner){ // 真3D模型：有骨架clip就播骨架動畫（idle/walk交叉淡入），整體程序動畫只補前傾/攻擊旋身
   const spd=(typeof moving==="number")?moving:(moving?1:0);
   u.idlePhase=(u.idlePhase||0)+dt;if(spd>0.05)u.walkPhase+=dt*(6+spd*4.5);
   if(attacking)u.atkAnim=1;u.atkAnim=Math.max(0,(u.atkAnim||0)-dt*3.4);
   const atk=Math.sin(u.atkAnim*Math.PI),amp=Math.min(1,spd);
-  u.inner.position.y=(u.baseInnerY||0)+Math.abs(Math.sin(u.walkPhase))*0.09*amp+Math.sin(u.idlePhase*1.9)*0.012+(airborne?0.12:0);
+  if(u.mixer&&u.actions){
+   const want=(spd>0.08&&u.actions.walk)?"walk":"idle";
+   if(u.actions[want]&&u.curAnim!==want){
+    const from=u.actions[u.curAnim],to=u.actions[want];
+    to.reset();to.enabled=true;to.setEffectiveWeight(1);to.play();
+    if(from&&from!==to)from.crossFadeTo(to,0.18,false);
+    u.curAnim=want;}
+   if(u.actions.walk)u.actions.walk.timeScale=0.75+spd*0.65; // 步頻跟移動速度
+   u.mixer.update(dt);
+  }
+  u.inner.position.y=(u.baseInnerY||0)+(u.mixer?0:Math.abs(Math.sin(u.walkPhase))*0.09*amp)+Math.sin(u.idlePhase*1.9)*0.012+(airborne?0.12:0);
   u.inner.rotation.x=amp*0.09+(airborne?-0.14:0)-atk*0.22;
   u.inner.rotation.z=Math.sin(u.walkPhase)*0.045*amp;
   u.inner.rotation.y=atk*1.15;
@@ -1119,13 +1129,14 @@ function cloneGLBModel(src){
    c.bind(new THREE.Skeleton(bones,o.skeleton.boneInverses),o.bindMatrix);}});
  return clone;}
 function loadGLBModel(key,onOk,onErr){
- if(_glbCache[key]){onOk(cloneGLBModel(_glbCache[key]));return;}
+ if(_glbCache[key]){onOk(cloneGLBModel(_glbCache[key].scene),_glbCache[key].animations);return;}
  if(typeof THREE.GLTFLoader!=="function"){onErr(new Error("GLTFLoader未載入"));return;}
  new THREE.GLTFLoader().load(GLB_MODELS[key],gltf=>{
   const model=gltf.scene;
   model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true;o.receiveShadow=false;
    if(o.material){o.material.side=THREE.DoubleSide;}}});
-  _glbCache[key]=model;onOk(cloneGLBModel(model));
+  _glbCache[key]={scene:model,animations:gltf.animations||[]};
+  onOk(cloneGLBModel(model),_glbCache[key].animations);
  },undefined,onErr);}
 function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
  const female=charGender()==="female";
@@ -1173,9 +1184,13 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
   const fallback=player.mesh,container=new THREE.Group(),wantChar=S.charId,wantGender=charGender();
   container.userData=fallback.userData;container.rotation.y=fallback.rotation.y;
   scene.remove(fallback);container.add(fallback);player.mesh=container;scene.add(container);
-  loadGLBModel(glbKey,model=>{
+  loadGLBModel(glbKey,(model,animations)=>{
    if(player.mesh!==container||S.charId!==wantChar||charGender()!==wantGender)return;
    const inner=new THREE.Group();inner.add(model);
+   if(glbKey==="dragon_male"||glbKey==="dragon_female"){
+    /* 綁骨GLB原生面朝-Z（披風在+Z），遊戲移動方向以+Z為正面：轉180度，面朝才跟移動方向一致 */
+    model.rotation.y=Math.PI;
+   }
    if(glbKey==="dragon_male"){
     model.scale.setScalar(2.55);model.position.set(0,1.18,0); // 綁骨GLB原生高約0.94、原點在身體中心：放大至高約2.39、腳踩地面
    }else if(glbKey==="dragon_female"){
@@ -1190,7 +1205,18 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
     {const _bb=new THREE.Box3().setFromObject(model),_sz=new THREE.Vector3();_bb.getSize(_sz);window.__glbBox={key:glbKey,size:_sz.toArray(),min:_bb.min.toArray(),max:_bb.max.toArray()};}
    container.remove(fallback);container.add(inner);
    if(fallback.userData.auraFx){const af=fallback.userData.auraFx;inner.add(af.ring);inner.add(af.ring2);inner.add(af.pts);}
-   container.userData={isGLB:true,inner:inner,baseInnerY:0,atkAnim:0,idlePhase:0,walkPhase:0,auraFx:fallback.userData.auraFx};
+   /* 骨架動畫：GLB內含idle/walk clip，之前載入時被丟掉沒播，角色才僵硬滑行。
+      每隻複製模型配自己的mixer，依移動速度在idle/walk間交叉淡入。 */
+   let mixer=null,actions=null;
+   if(animations&&animations.length&&typeof THREE.AnimationMixer==="function"){
+    mixer=new THREE.AnimationMixer(model);actions={};
+    animations.forEach(clip=>{const a=mixer.clipAction(clip);a.setLoop(THREE.LoopRepeat,Infinity);actions[clip.name]=a;});
+    const first=actions.idle||actions[Object.keys(actions)[0]];
+    if(first)first.play();
+    mixer.update(0.001);
+   }
+   container.userData={isGLB:true,inner:inner,baseInnerY:0,atkAnim:0,idlePhase:0,walkPhase:0,
+    mixer:mixer,actions:actions,curAnim:(actions&&actions.idle)?"idle":null,auraFx:fallback.userData.auraFx};
    if(typeof log==="function")log(charDef().name+"真3D模型載入完成！");
   },err=>{console.warn(glbKey+" GLB載入失敗，保留備用模型",err);});
  }
