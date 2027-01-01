@@ -2521,14 +2521,14 @@ function charGender(){return (S&&S.gender==="female")?"female":"male";} // 舊�
 const GLB_MODELS={
  "dragon_male":"models/dragon-knight-male-rigged-v8.glb",
  "dragon_female":"models/dragon-knight-female-rigged-v11.glb",
- "necro_male":"models/necromancer-male-v10clean.glb",
- "necro_female":"models/necromancer-female-v10clean.glb",
- "elf_male":"models/dark-elf-male-v10clean.glb",
- "elf_female":"models/dark-elf-female-v10clean.glb",
- "demon_male":"models/demon-male-v10clean.glb",
- "demon_female":"models/demon-female-v10clean.glb",
- "lightGood_male":"models/light-good-male-v10clean.glb",
- "lightGood_female":"models/light-good-female-v10clean.glb",
+ "necro_male":"models/necromancer-male-rigged.glb",
+ "necro_female":"models/necromancer-female-rigged.glb",
+ "elf_male":"models/dark-elf-male-rigged.glb",
+ "elf_female":"models/dark-elf-female-rigged.glb",
+ "demon_male":"models/demon-king-male-rigged.glb",
+ "demon_female":"models/demon-king-female-rigged.glb",
+ "lightGood_male":"models/light-good-male-rigged.glb",
+ "lightGood_female":"models/light-good-female-rigged.glb",
  "lightEvil_male":"models/light-evil-male-v10clean.glb",
  "lightEvil_female":"models/light-evil-female-v10clean.glb"};
 const _glbCache={};
@@ -2617,7 +2617,8 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
   loadGLBModel(glbKey,(model,animations)=>{
    if(player.mesh!==container||S.charId!==wantChar||charGender()!==wantGender)return;
    const inner=new THREE.Group();inner.add(model);
-   if(glbKey==="dragon_male"||glbKey==="dragon_female"){
+   const riggedFaceNegZ=glbKey.indexOf("lightEvil")!==0; // 已達標8隻+龍騎士原生面朝-Z；惡男女未生成保留fallback
+   if(riggedFaceNegZ){
     /* 綁骨GLB原生面朝-Z（披風在+Z），遊戲移動方向以+Z為正面：轉180度，面朝才跟移動方向一致 */
     model.rotation.y=Math.PI;
    }
@@ -2630,7 +2631,7 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
     bb.getSize(size);bb.getCenter(center);
     const targetH=(wantChar==="demon"?2.52:(wantChar.indexOf("light")===0?2.46:2.36))*(wantGender==="female"?0.97:1);
     const sc=size.y>0.01?targetH/size.y:1;model.scale.setScalar(sc);
-    model.position.set(-center.x*sc,-bb.min.y*sc,-center.z*sc);
+    model.position.set(riggedFaceNegZ?center.x*sc:-center.x*sc,-bb.min.y*sc,riggedFaceNegZ?center.z*sc:-center.z*sc); // 轉180度後中心鏡像補償
    }
     {const _bb=new THREE.Box3().setFromObject(model),_sz=new THREE.Vector3();_bb.getSize(_sz);window.__glbBox={key:glbKey,size:_sz.toArray(),min:_bb.min.toArray(),max:_bb.max.toArray()};}
    container.remove(fallback);container.add(inner);
