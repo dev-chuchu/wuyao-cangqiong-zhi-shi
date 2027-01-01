@@ -187,7 +187,7 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
       <button class="btn gray" id="btnLocalBack">返回</button>
     </div>
     <p class="small" style="color:#ffd98a">⚠ 本機存檔只存在這台裝置，換裝置不能玩；想換裝置玩請用帳號登入。</p>
-    <p class="small" style="margin-top:10px">進度存於帳號（本機儲存）。電腦：WASD 移動、Shift 衝刺、滑鼠拖曳轉視角、空白跳躍（空中按住滑翔）、J／左鍵攻擊、1~5 招式、R 絕招（光之使者長按）、E 互動、F 元素技、T 切換元素、G 神獸呼喚。手機：虛擬搖桿＋按鈕（滑翔鈕按住）。浮島上有上升氣流，站上去被吹起再滑翔到下一座島；藤蔓牆可攀爬。</p>
+    <p class="small" style="margin-top:10px">進度存於帳號（本機儲存）。電腦：WASD 移動、Shift 衝刺、滑鼠拖曳轉視角、空白跳躍（空中按住滑翔）、J／左鍵攻擊、1~5 招式、R 絕招（光之使者長按）、E 互動、F 元素技、T 切換元素、G 神獸呼喚。手機：虛擬搖桿＋按鈕（滑翔鈕按住）。洛維亞是連續大陸：沿放射道路與環道走最快（路上加速），驛站可休息傳送；河流湖泊可游泳（耗耐力，水元素免耗），高山火山有環境傷害，摔落太高會扣血；上升氣流可滑翔抄捷徑，藤蔓牆可攀爬。</p>
   </div>
 </div>
 
@@ -249,7 +249,7 @@ const VILLAGES=[
  {id:"wind",element:"風",name:"翼風村",castle:"風村城堡",boss:"無臉風車人",beast:"雲海天鰩",elder:"風長老",color:0x9fe8d8,css:"#9fe8d8",angle:-Math.PI/2,
   crisis:"無臉風車人颳起永不停的狂風，吊橋全斷，村民被吹散到各個山頭！",
   bossSkills:["龍捲風","風刃連射","加速旋轉衝撞","風牆反彈攻擊","召喚小風車人"],bossUlt:"永不停的狂風",
-  beastDesc:"像魟魚在天上游泳的巨大神獸，尾巴三條長絲帶。騎乘可飛越空島、扇龍捲風；得風元素：滑翔與空中衝刺。",stone:"風之石",dragon:"疾風龍"},
+  beastDesc:"像魟魚在天上游泳的巨大神獸，尾巴三條長絲帶。騎乘可飛越大陸、扇龍捲風；得風元素：滑翔與空中衝刺。",stone:"風之石",dragon:"疾風龍"},
  {id:"water",element:"水",name:"潮汐村",castle:"水村城堡",boss:"深海歌姬",beast:"深海巨鯨",elder:"潮長老",color:0x3f8fe8,css:"#6db3ff",angle:-Math.PI/2+Math.PI*2/5,
   crisis:"深海歌姬的歌聲讓湖水漲潮不退，村莊淹了一半，村民夜晚夢遊往湖裡走！",
   bossSkills:["水柱噴射","觸手纏繞","歌聲操作反轉","漩渦吸入","珍珠彈幕"],bossUlt:"深海安魂曲",
@@ -317,13 +317,14 @@ function equipBonus(){const e=(S&&S.equipment)||{};let atk=0,def=0;
  if(e.armor&&e.armor!=="base")def+=6;
  return{atk:atk,def:def};}
 let pendingPosReset=false; // 舊版存檔載入後，進世界時重置到起源地下城安全出生點
+let pendingContinentReset=false; // v6大地重聚遷移：world舊座標作廢，進世界送最近已解鎖傳送點（不扣血）
 let mapPaused=false; // 大地圖開啟時暫停遊戲邏輯
 function defaultState(charId,gender){return{
  charId:charId,gender:gender==="female"?"female":"male",level:1,exp:0,hp:120,maxHp:120,gold:80,ancient:0,materials:5,
  points:0,attrs:{str:0,spd:0,def:0,job:0},skillStones:0,skillStoneUsed:0,
  skillSockets:{},skillElements:{},shadowLeader:{met:false,trust:0,choice:""},
- good:0,evil:0,zone:"origin",pos:[-3,0,2386],
- tutorial:0,tutorialKills:0,villages:{},shadow:{},chaosBuff:0,chaosDone:false,finalDone:false,saveVersion:5,
+ good:0,evil:0,zone:"origin",pos:[-3,0,3586],
+ tutorial:0,tutorialKills:0,villages:{},shadow:{},chaosBuff:0,chaosDone:false,finalDone:false,saveVersion:6,
  trials:{},chests:{},warp:{},
  lightUnlocked:false,lightShards:0,restore:{},
  blueprints:{},castle:null,soldiers:[],traps:[],treasure:0,
@@ -362,8 +363,8 @@ function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
  /* M2 世界擴大遷移：舊版(v2)世界座標已不存在，依進度重置位置並補傳送解鎖 */
  if((raw.saveVersion||0)<3){
   if(raw.zone==="world"&&Math.abs(raw.pos[0])<300&&raw.pos[2]>-360&&raw.pos[2]<300)
-   raw.pos=[0,0,28]; // 舊小世界位置→中央島祭壇
-  if(raw.zone==="origin"&&raw.pos[2]<1000)raw.pos=[-3,0,2386]; // 地下城已搬遠
+   raw.pos=[0,0,28]; // 舊小世界位置→中央平原祭壇
+  if(raw.zone==="origin"&&raw.pos[2]<1000)raw.pos=[-3,0,3586]; // 地下城已搬遠
   if(raw.castle&&Math.hypot(raw.castle.x,raw.castle.z)<320){raw.castle.x=38;raw.castle.z=46;}
   if(raw.tutorial>=3)raw.warp.center=true;
   VILLAGES.forEach(v=>{const st=raw.villages[v.id]||{};
@@ -377,7 +378,12 @@ function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
    if(typeof so.level!=="number")so.level=1;}});
   raw.soldiers=raw.soldiers.filter(so=>so&&typeof so.type==="string");}
  if(oldVer<5)pendingPosReset=true; // v5前座標與超大世界不相容：進世界時重置位置（進度保留、不扣血）
- raw.saveVersion=5;return raw;}
+ if(oldVer<6){ // v6大地重聚：浮島化作連續大陸，進度全保留、不扣血
+  if(raw.tutorial>=3)raw.warp.center=true;
+  Object.keys(raw.explored).forEach(k=>{if(/^c-?\d+,-?\d+$/.test(k))delete raw.explored[k];}); // 格網霧重開，區域id保留
+  if(raw.castle){raw.castle.x=235;raw.castle.z=95;} // 玩家城堡搬中央平原預留地，建築/寶物保留
+  if(raw.zone==="world")pendingContinentReset=true;}
+ raw.saveVersion=6;return raw;}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36);}
 let memAccounts=null;function loadAccounts(){if(memAccounts)return memAccounts;try{memAccounts=JSON.parse(localStorage.getItem("wuyao_accounts")||"{}");}catch(e){memAccounts={};}return memAccounts;}
 function saveAccounts(a){memAccounts=a;try{localStorage.setItem("wuyao_accounts",JSON.stringify(a));}catch(e){/* 預覽環境可能禁用本機儲存，改用記憶體暫存，仍可註冊遊玩 */}}
@@ -415,8 +421,8 @@ function addAlignment(goodDelta,evilDelta,reason){ // 每次增減10~1000，最�
 /* ================= Three.js 場景 ================= */
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87b5e8);
-scene.fog=new THREE.Fog(0xa8c4ea,220,1450); // M2超大世界：遠景地標要看得到
-const stageEl=document.getElementById("game");const stageSize=()=>({w:Math.max(320,stageEl.clientWidth),h:Math.max(180,stageEl.clientHeight)});const camera=new THREE.PerspectiveCamera(60,16/9,0.1,2600);
+scene.fog=new THREE.Fog(0xa8c4ea,400,2700); // 大陸化：看得到鄰村地標與山脈
+const stageEl=document.getElementById("game");const stageSize=()=>({w:Math.max(320,stageEl.clientWidth),h:Math.max(180,stageEl.clientHeight)});const camera=new THREE.PerspectiveCamera(60,16/9,0.1,6500);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,stageSize().w<900?1.25:1.5));
 renderer.setSize(stageSize().w,stageSize().h);
@@ -488,7 +494,8 @@ function sph(r,c,x,y,z,parent){const m=new THREE.Mesh(GEO("s"+r,()=>new THREE.Sp
  m.position.set(x||0,y||0,z||0);m.castShadow=true;(parent||curChunk||scene).add(m);return m;}
 function cone(r,h,c,x,y,z,parent){const m=new THREE.Mesh(GEO("k"+r+"_"+h,()=>new THREE.ConeGeometry(r,h,12)),typeof c==="object"?c:MAT(c));
  m.position.set(x||0,y||0,z||0);m.castShadow=true;(parent||curChunk||scene).add(m);return m;}
-function island(x,z,r,topColor,rockColor){const g=new THREE.Group();g.position.set(x,0,z);(curChunk||scene).add(g);
+function island(x,z,r,topColor,rockColor,keepBase){const g=new THREE.Group();g.position.set(x,0,z);(curChunk||scene).add(g);
+ if(!keepBase)return g; // 大陸化：world空島底座停用，地形平台取代（獨立區keepBase保留）
  const kind=topColor===0xe8f4ff||topColor===0xb8c0d8?"snow":(topColor===0x5a4a44||topColor===0x4a4458?"lava":(topColor===0x7a7268?"stone":"grass"));
  const top=cyl(r,r*0.92,3,TEXMAT(kind,0xffffff,Math.max(6,r/4),Math.max(6,r/4)),0,-1.5,0,g,36);top.receiveShadow=true;
  const rim=cyl(r*1.005,r*0.96,0.8,TEXMAT("dirt",0xffffff,10,1),0,-0.35,0,g,36);rim.receiveShadow=true;
@@ -978,16 +985,287 @@ function animateHumanoid(g,dt,moving,attacking,airborne){if(!g)return;const u=g.
   o.m.position.set(Math.cos(o.a)*o.r,o.y+Math.sin(u.idlePhase*2.6+o.a*2)*0.09,Math.sin(o.a)*o.r);
   o.m.rotation.y=-o.a;});
 }
-/* 地面判定：島嶼圓＋橋 */
+/* ================= 大陸化步驟1-2（2027/01/01）：連續大陸 4800x4800 =================
+   村距1600、村平台r150、中央r160、最終(0,-2200)r140；城堡村外+130、神獸朝中央-170。
+   地形=解析式高度函數 terrainH（噪聲+山脊+火山/雪峰+峽谷+海岸遮罩），村莊/道路/驛站壓平y=0，
+   沿用既有建築y=0假設。獨立區（起源/競技場/考驗，|座標|>1900）維持舊圓形地面判定。 */
+const WORLD={villageDist:1600,villageR:150,centerR:160,finalX:0,finalZ:-2200,finalR:140,castleOff:130,beastOff:170};
+const _ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const _lerp=(a,b,t)=>a+(b-a)*t;
+function _hash2(ix,iz){let h=(ix*374761393+iz*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
+function _vnoise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+ const sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz);
+ return _lerp(_lerp(_hash2(ix,iz),_hash2(ix+1,iz),sx),_lerp(_hash2(ix,iz+1),_hash2(ix+1,iz+1),sx),sz)*2-1;}
+function _segDist2(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz;
+ let t=L2?((x-ax)*dx+(z-az)*dz)/L2:0;t=Math.max(0,Math.min(1,t));
+ const ex=x-(ax+dx*t),ez=z-(az+dz*t);return ex*ex+ez*ez;}
+function _segDist(x,z,ax,az,bx,bz){return Math.sqrt(_segDist2(x,z,ax,az,bx,bz));}
+const _vDir=VILLAGES.map(v=>({id:v.id,ux:Math.cos(v.angle),uz:Math.sin(v.angle),
+ x:Math.cos(v.angle)*WORLD.villageDist,z:Math.sin(v.angle)*WORLD.villageDist}));
+/* 驛站10座：放射道中點5＋環道每段1座（位置單一來源：壓平/建物/傳送共用） */
+const STATIONS=[];
+_vDir.forEach((d,i)=>{const tx=-d.uz,tz=d.ux;
+ const dist=d.id==="wind"?650:800; // 翼風道驛站避開(0,-800)峽谷橋壓平範圍
+ STATIONS.push({id:"station-"+d.id,name:VILLAGES[i].name+"道驛站",kind:"radial",village:d.id,
+  x:d.ux*dist+tx*34,z:d.uz*dist+tz*34});});
+for(let seg=0;seg<5;seg++){const a=VILLAGES[seg].angle+Math.PI/5;
+ STATIONS.push({id:"station-ring-"+seg,name:VILLAGES[seg].name+"・"+VILLAGES[(seg+1)%5].name+"環道驛站",
+  kind:"ring",seg:seg,x:Math.cos(a)*1414,z:Math.sin(a)*1414});}
+const LAKE={x:_vDir[1].ux*1050-_vDir[1].uz*340,z:_vDir[1].uz*1050+_vDir[1].ux*340,r:360}; // 潮汐大湖（偏離放射道）
+const VOLCANO={x:_vDir[2].x+_vDir[2].ux*460-_vDir[2].uz*-280,z:_vDir[2].z+_vDir[2].uz*460+_vDir[2].ux*-280};
+const SNOWPEAK={x:_vDir[3].x+_vDir[3].ux*450-_vDir[3].uz*300,z:_vDir[3].z+_vDir[3].uz*450+_vDir[3].ux*300};
+const CENTER_LAKE={x:-150,z:240,r:78,y:-0.7}; // 平原翠湖
+const ICE_LAKE={x:-700,z:1080,r:88,y:10.55}; // 冰晶湖（冰面可走）
+const CASTLE_PLOT={x:235,z:95}; // 中央平原玩家城堡預留地（v6遷移搬遷點）
+/* 河流折線：[x,z,水面y]；河床下切至水面-1.7，淺灘/深水依地形 */
+const RIVERS=[
+ {name:"雪融河",pts:[[-1250,1330,16],[-980,1010,9],[-700,760,5.5],[-450,520,2.2],[-260,360,0.4],[-170,255,-0.5]]},
+ {name:"翠湖河",pts:[[-80,215,-0.5],[160,170,-0.3],[420,120,-0.2],[700,60,-0.4],[800,5,-0.8]]},
+ {name:"溫泉河",pts:[[1470,1580,9],[1560,1680,4],[1650,1760,-0.8]]},
+ {name:"雷鳴乾河",dry:true,pts:[[-1080,-60,6],[-1300,-260,4],[-1520,-470,1],[-1720,-700,2]]}];
+function _segDistT(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz;
+ let t=L2?((x-ax)*dx+(z-az)*dz)/L2:0;t=Math.max(0,Math.min(1,t));
+ return[Math.hypot(x-(ax+dx*t),z-(az+dz*t)),t];}
+function riverAt(x,z){let best=null; // 最近河流點 {d,y,dry,name}
+ for(const rv of RIVERS)for(let i=0;i<rv.pts.length-1;i++){
+  const a=rv.pts[i],b=rv.pts[i+1],dt=_segDistT(x,z,a[0],a[1],b[0],b[1]);
+  if(!best||dt[0]<best.d)best={d:dt[0],y:a[2]+(b[2]-a[2])*dt[1],dry:!!rv.dry,name:rv.name};}
+ return best;}
+/* 原浮島鏈內容點落地（id不變）：道路兩側/環道探索台，落入潮汐湖者推到湖岸 */
+const CHAIN_SITES=[];
+_vDir.forEach(d=>{[170,320,470,620,960,1120,1260,1360,1430].forEach((dist,i)=>{const lat=(i%2?30:-30);
+  CHAIN_SITES.push({kind:"radial",village:d.id,i:i,x:d.ux*dist-d.uz*lat,z:d.uz*dist+d.ux*lat});});});
+for(let seg=0;seg<5;seg++)for(let i=0;i<10;i++){const t=(i+1)/11,a=VILLAGES[seg].angle+(Math.PI*2/5)*t;
+ const r=1380+(i%2?42:-42);CHAIN_SITES.push({kind:"ring",seg:seg,i:i,x:Math.cos(a)*r,z:Math.sin(a)*r});}
+[[-38,-1700],[38,-1790],[-38,-1880],[34,-1970],[-34,-2050],[30,-2120]].forEach((q,i)=>
+ CHAIN_SITES.push({kind:"final",i:i,x:q[0],z:q[1]}));
+CHAIN_SITES.forEach(q=>{const dx=q.x-LAKE.x,dz=q.z-LAKE.z,d=Math.hypot(dx,dz);
+ if(d<LAKE.r+18&&d>1){q.x=LAKE.x+dx/d*(LAKE.r+26);q.z=LAKE.z+dz/d*(LAKE.r+26);}}); // 湖岸探索台，不沉湖底
+/* 新增探索層：山頂瞭望點x8（開霧+寶箱）、遺跡x5、湖心島（游泳抵達） */
+const EXPLORE_SITES=[];
+for(let i=0;i<5;i++){const a=VILLAGES[i].angle+Math.PI/5;
+ EXPLORE_SITES.push({id:"lookout-"+i,kind:"lookout",label:["翼風・潮汐","潮汐・熔爐","熔爐・雪晶","雪晶・雷鳴","雷鳴・翼風"][i]+"山脊瞭望點",
+  x:Math.cos(a)*1200,z:Math.sin(a)*1200});}
+EXPLORE_SITES.push({id:"lookout-5",kind:"lookout",label:"熔爐火山瞭望點",x:VOLCANO.x-150,z:VOLCANO.z-90});
+EXPLORE_SITES.push({id:"lookout-6",kind:"lookout",label:"雪晶峰瞭望點",x:SNOWPEAK.x+150,z:SNOWPEAK.z-80});
+EXPLORE_SITES.push({id:"lookout-7",kind:"lookout",label:"最終城堡山脈瞭望點",x:280,z:-1890});
+[[1750,1050,"東南海岸沙漠遺跡"],[520,-420,"中央森林遺跡"],[-1150,-820,"雷鳴荒原遺跡"],
+ [-620,1500,"雪原遺跡"],[300,1750,"南方草原遺跡"]].forEach((q,i)=>
+ EXPLORE_SITES.push({id:"ruin-"+i,kind:"ruin",label:q[2],x:q[0],z:q[1]}));
+EXPLORE_SITES.push({id:"lake-isle",kind:"ruin",label:"潮汐湖心島",x:LAKE.x,z:LAKE.z});
+/* 壓平圓：中央/五村/最終/城堡/神獸棲地/驛站/探索台（目標y=0，邊緣smoothstep過渡） */
+const FLATTEN=[{x:0,z:0,r:WORLD.centerR,blend:80},{x:WORLD.finalX,z:WORLD.finalZ,r:WORLD.finalR,blend:80}];
+_vDir.forEach(d=>{FLATTEN.push({x:d.x,z:d.z,r:WORLD.villageR,blend:85});
+ FLATTEN.push({x:d.x+d.ux*WORLD.castleOff,z:d.z+d.uz*WORLD.castleOff,r:52,blend:55});
+ FLATTEN.push({x:d.x-d.ux*WORLD.beastOff,z:d.z-d.uz*WORLD.beastOff,r:50,blend:55});});
+STATIONS.forEach(st=>FLATTEN.push({x:st.x,z:st.z,r:40,blend:48}));
+CHAIN_SITES.forEach(q=>FLATTEN.push({x:q.x,z:q.z,r:17,blend:34}));
+FLATTEN.push({x:CASTLE_PLOT.x,z:CASTLE_PLOT.z,r:36,blend:44}); // 城堡預留地壓平
+function roadDistAt(x,z){let d2=1e18;
+ for(const v of _vDir)d2=Math.min(d2,_segDist2(x,z,v.ux*100,v.uz*100,v.x-v.ux*80,v.z-v.uz*80));
+ d2=Math.min(d2,_segDist2(x,z,0,-1600,0,-2080)); // 翼風村→最終城堡山道
+ const r=Math.hypot(x,z);if(r>640)d2=Math.min(d2,(r-1380)*(r-1380)); // 環道 r1380
+ return Math.sqrt(d2);}
+function terrainH(x,z){
+ const r=Math.hypot(x,z),ang=Math.atan2(z,x);
+ const rd=roadDistAt(x,z);
+ /* 基礎起伏：中央平原低、向外漸高；近道路自動變緩（道路走廊） */
+ let amp=(0.18+0.82*_ss(300,850,r))*(0.25+0.75*_ss(16,200,rd));
+ let h=amp*(_vnoise(x/430,z/430)*9+_vnoise(x/215+9,z/215)*5.5+_vnoise(x/108+31,z/108)*2.6+_vnoise(x/54+57,z/54)*1.1);
+ h+=_ss(450,1350,r)*4; // 外圍整體抬升
+ /* 分區地貌（方向權重） */
+ for(let i=0;i<5;i++){const d=_vDir[i],cosA=(x*d.ux+z*d.uz)/(r||1);
+  const w=Math.pow(Math.max(0,cosA),3)*_ss(380,1150,r);
+  if(i===0)h+=w*11;            // 翼風高原
+  else if(i===4)h+=w*6;        // 雷鳴荒原
+  else if(i===3)h+=w*8;        // 雪原緩坡
+  else if(i===2)h+=w*5;}       // 熔爐黑土丘陵
+ /* 區間山脊（放射方向之間，翻山進新區；環道壓平切出山口） */
+ for(let i=0;i<5;i++){const a=VILLAGES[i].angle+Math.PI/5,ux=Math.cos(a),uz=Math.sin(a);
+  const d=_segDist(x,z,ux*720,uz*720,ux*2050,uz*2050);
+  if(d<420)h+=26*Math.exp(-(d/135)*(d/135))*_ss(720,1150,r)*(1-_ss(1600,2150,r));}
+ /* 最終城堡北山脈（中央隘口留給山道） */
+ {const gap=_ss(60,200,Math.abs(x));
+  h+=52*Math.exp(-Math.pow((z+1920)/150,2))*gap*(1-_ss(1200,1750,Math.abs(x)));}
+ /* 火山錐＋雪峰（村外側地標山） */
+ {const d=Math.hypot(x-VOLCANO.x,z-VOLCANO.z);
+  h+=70*Math.exp(-Math.pow(d/330,2))-18*Math.exp(-Math.pow(d/85,2));} // 火山口凹陷
+ {const d=Math.hypot(x-SNOWPEAK.x,z-SNOWPEAK.z);
+  h+=64*Math.exp(-Math.pow(d/360,2));}
+ /* 潮汐大湖盆地 */
+ {const d=Math.hypot(x-LAKE.x,z-LAKE.z);
+  h-=_ss(LAKE.r,LAKE.r*0.35,d)*7.5;}
+ /* 平原翠湖＋冰晶湖盆地 */
+ {const d=Math.hypot(x-CENTER_LAKE.x,z-CENTER_LAKE.z);
+  h=_lerp(h,-3.4,_ss(CENTER_LAKE.r,CENTER_LAKE.r*0.4,d));}
+ {const d=Math.hypot(x-ICE_LAKE.x,z-ICE_LAKE.z);
+  h=_lerp(h,ICE_LAKE.y-0.15,_ss(ICE_LAKE.r,ICE_LAKE.r*0.45,d));}
+ /* 河流河床下切（乾河床只下切1.2，不蓄水） */
+ {const rv=riverAt(x,z);
+  if(rv&&rv.d<30)h=_lerp(h,rv.dry?rv.y-1.2:rv.y-1.7,Math.exp(-Math.pow(rv.d/11,2)));}
+ /* 橋下峽谷溪流（兩處） */
+ {const d=_segDist(x,z,-420,-800,420,-800);h=_lerp(h,-7,Math.exp(-Math.pow(d/17,2)));} // 峽谷切至固定深度
+ {const d=_segDist(x,z,1180,0,1580,0);h=_lerp(h,-7,Math.exp(-Math.pow(d/17,2)));}
+ /* 海岸遮罩：不規則海岸線外降至海床（海面y=-2） */
+ const coastR=2280+180*Math.sin(3*ang+1.0)+110*Math.sin(7*ang+0.6);
+ const cm=_ss(coastR-240,coastR+180,r);
+ h=_lerp(h,-10,cm);
+ /* 道路壓平（橋面範圍除外，保留峽谷） */
+ const nearBridge=(Math.abs(x)<36&&Math.abs(z+800)<46)||(Math.abs(x-1380)<46&&Math.abs(z)<36);
+ if(!nearBridge){const rf=1-_ss(7,24,rd);if(rf>0)h=_lerp(h,0,rf);}
+ /* 平台壓平 */
+ for(const f of FLATTEN){const dx=x-f.x,dz=z-f.z,rr=f.r+f.blend;
+  if(dx*dx+dz*dz<rr*rr){const t=1-_ss(f.r,rr,Math.sqrt(dx*dx+dz*dz));if(t>0)h=_lerp(h,0,t);}}
+ return h;}
+function terrainColor(x,z,h,out){
+ const r=Math.hypot(x,z),rd=roadDistAt(x,z);
+ /* 分區底色 */
+ let cr=0.27,cg=0.52,cb=0.23; // 草原
+ const sec=[[.34,.60,.32],[.26,.54,.38],[.42,.34,.24],[.78,.86,.94],[.46,.48,.36]];
+ for(let i=0;i<5;i++){const d=_vDir[i],w=Math.pow(Math.max(0,(x*d.ux+z*d.uz)/(r||1)),4)*_ss(480,1250,r);
+  if(w>0){cr=_lerp(cr,sec[i][0],w);cg=_lerp(cg,sec[i][1],w);cb=_lerp(cb,sec[i][2],w);}}
+ if(r>1850&&x>300&&z>300){const w=_ss(1850,2150,r)*0.8; // 東南外圍沙漠
+  cr=_lerp(cr,.85,w);cg=_lerp(cg,.72,w);cb=_lerp(cb,.46,w);}
+ const n=_vnoise(x/37+3,z/37)*0.05+_vnoise(x/13,z/13+8)*0.03;
+ cr+=n;cg+=n;cb+=n;
+ if(h<0.35){const w=1-_ss(-0.5,0.35,h);cr=_lerp(cr,.83,w);cg=_lerp(cg,.74,w);cb=_lerp(cb,.52,w);} // 沙灘/湖床
+ if(h>24){const w=_ss(24,40,h);cr=_lerp(cr,.48,w);cg=_lerp(cg,.45,w);cb=_lerp(cb,.42,w);} // 高山岩
+ if(h>46){const w=_ss(46,60,h);cr=_lerp(cr,.94,w);cg=_lerp(cg,.97,w);cb=_lerp(cb,1.0,w);} // 雪線
+ {const d=Math.hypot(x-VOLCANO.x,z-VOLCANO.z);
+  if(d<440){const w=(1-_ss(170,440,d))*0.85;cr=_lerp(cr,.20,w);cg=_lerp(cg,.15,w);cb=_lerp(cb,.13,w);}} // 火山黑土
+ {const rv=riverAt(x,z);if(rv&&rv.d<13){const w=1-_ss(7,13,rv.d);
+   if(rv.dry){cr=_lerp(cr,.80,w);cg=_lerp(cg,.68,w);cb=_lerp(cb,.44,w);}
+   else{cr=_lerp(cr,.45,w);cg=_lerp(cg,.42,w);cb=_lerp(cb,.30,w);}}} // 河床濕土/乾河沙
+ if(rd<11){const w=1-_ss(6.5,11,rd);cr=_lerp(cr,.62,w);cg=_lerp(cg,.50,w);cb=_lerp(cb,.34,w);} // 土路
+ out[0]=Math.pow(Math.max(0,cr),2.2);out[1]=Math.pow(Math.max(0,cg),2.2);out[2]=Math.pow(Math.max(0,cb),2.2);return out;} // sRGB輸出下預先gamma校正，避免洗白
+/* ---- 地形網格：玩家周圍5x5 chunk(200格,段數40)＋遠景低模＋海面 ---- */
+const _terrChunks=new Map();let _terrInit=false,_terrMat=null;
+function _buildTerrainChunk(cx,cz){
+ const seg=40,size=200,geo=new THREE.PlaneGeometry(size,size,seg,seg);
+ geo.rotateX(-Math.PI/2);
+ const pos=geo.attributes.position,colors=new Float32Array(pos.count*3),c=[0,0,0];
+ for(let i=0;i<pos.count;i++){const wx=cx*size+pos.getX(i),wz=cz*size+pos.getZ(i);
+  const h=terrainH(wx,wz);pos.setY(i,h);terrainColor(wx,wz,h,c);
+  colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];}
+ geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ const nor=geo.attributes.normal; // 陡坡轉岩色（懸崖感）
+ for(let i=0;i<pos.count;i++){const ny=nor.getY(i);
+  if(ny<0.78){const w=Math.min(1,(0.78-ny)*2.6);
+   colors[i*3]=_lerp(colors[i*3],.50,w);colors[i*3+1]=_lerp(colors[i*3+1],.46,w);
+   colors[i*3+2]=_lerp(colors[i*3+2],.42,w);}}
+ const m=new THREE.Mesh(geo,_terrMat);
+ m.position.set(cx*size,0,cz*size);m.receiveShadow=true;m.castShadow=false;
+ scene.add(m);return m;}
+function updateTerrainChunks(px,pz){
+ if(!_terrInit)initTerrainMeshes();
+ const ccx=Math.round(px/200),ccz=Math.round(pz/200),want=new Set();
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  const k=(ccx+i)+","+(ccz+j);want.add(k);
+  if(!_terrChunks.has(k))_terrChunks.set(k,_buildTerrainChunk(ccx+i,ccz+j));}
+ for(const [k,m] of _terrChunks)if(!want.has(k)){
+  scene.remove(m);m.geometry.dispose();_terrChunks.delete(k);}}
+function initTerrainMeshes(){
+ if(_terrInit)return;_terrInit=true;
+ _terrMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0});
+ /* 遠景低模（整片大陸墊底，略低於近景chunk避免z-fighting） */
+ const far=new THREE.PlaneGeometry(5600,5600,96,96);far.rotateX(-Math.PI/2);
+ const fp=far.attributes.position,fc=new Float32Array(fp.count*3),c=[0,0,0];
+ for(let i=0;i<fp.count;i++){const wx=fp.getX(i),wz=fp.getZ(i),h=terrainH(wx,wz);
+  fp.setY(i,h-0.4);terrainColor(wx,wz,h,c);fc[i*3]=c[0];fc[i*3+1]=c[1];fc[i*3+2]=c[2];}
+ far.setAttribute("color",new THREE.BufferAttribute(fc,3));far.computeVertexNormals();
+ const farMesh=new THREE.Mesh(far,_terrMat);farMesh.receiveShadow=false;scene.add(farMesh);
+ /* 外海＋潮汐湖＋峽谷溪流 */
+ const seaMat=new THREE.MeshStandardMaterial({color:0x1d6fb8,transparent:true,opacity:0.86,
+  roughness:0.12,metalness:0.55,emissive:0x06283f,emissiveIntensity:0.4});
+ const sea=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),seaMat);
+ sea.rotation.x=-Math.PI/2;sea.position.y=-2;scene.add(sea);
+ const lake=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*0.92,40),seaMat);
+ lake.rotation.x=-Math.PI/2;lake.position.set(LAKE.x,-0.9,LAKE.z);scene.add(lake);
+ const cl2=new THREE.Mesh(new THREE.CircleGeometry(CENTER_LAKE.r*0.94,32),seaMat);
+ cl2.rotation.x=-Math.PI/2;cl2.position.set(CENTER_LAKE.x,CENTER_LAKE.y,CENTER_LAKE.z);scene.add(cl2);
+ const ice=new THREE.Mesh(new THREE.CircleGeometry(ICE_LAKE.r*0.96,32),
+  new THREE.MeshStandardMaterial({map:TEX.ice,color:0xcfeeff,transparent:true,opacity:0.92,roughness:0.15,metalness:0.3,emissive:0x2a4a66,emissiveIntensity:0.3}));
+ ice.rotation.x=-Math.PI/2;ice.position.set(ICE_LAKE.x,ICE_LAKE.y,ICE_LAKE.z);scene.add(ice);
+ addGround(ICE_LAKE.x,ICE_LAKE.z,ICE_LAKE.r*0.96,ICE_LAKE.y); // 冰面可走（結冰滑行沿用_slippery判定）
+ const lava=new THREE.Mesh(new THREE.CircleGeometry(88,28),EMAT(0xff5a1e,1.25));
+ lava.rotation.x=-Math.PI/2;lava.position.set(VOLCANO.x,terrainH(VOLCANO.x,VOLCANO.z)+0.6,VOLCANO.z);
+ lava.castShadow=false;scene.add(lava); // 火山口熔岩湖（環境傷害區）
+ for(const rv of RIVERS){if(rv.dry)continue; // 河流水面帶（沿折線鋪條帶）
+  const verts=[],idx=[];
+  rv.pts.forEach((pt,i)=>{const q=rv.pts[Math.min(i+1,rv.pts.length-1)],o=rv.pts[Math.max(i-1,0)];
+   let dx=q[0]-o[0],dz=q[1]-o[1];const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
+   verts.push(pt[0]-dz*7.5,pt[2],pt[1]+dx*7.5,pt[0]+dz*7.5,pt[2],pt[1]-dx*7.5);
+   if(i>0){const b=(i-1)*2;idx.push(b,b+1,b+2,b+1,b+3,b+2);}});
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(verts),3));
+  g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,seaMat);m.castShadow=false;scene.add(m);}
+ [[0,-800,840,26,0],[1380,0,400,26,1]].forEach(q=>{
+  const st=new THREE.Mesh(new THREE.PlaneGeometry(q[2],q[3]),seaMat);
+  st.rotation.x=-Math.PI/2;if(q[4])st.rotation.z=Math.PI/2;
+  st.position.set(q[0],-5.6,q[1]);scene.add(st);});
+ /* 野外植被/岩石：InstancedMesh確定性撒佈（避道路/平台/海/湖） */
+ const dummy=new THREE.Object3D();let seed=1234567;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const spots=[];let guard=0;
+ while(spots.length<1650&&guard++<52000){
+  const x=(rnd()*2-1)*2300,z=(rnd()*2-1)*2300,h=terrainH(x,z);
+  if(h<0.6||h>34)continue;
+  if(roadDistAt(x,z)<17)continue;
+  if(FLATTEN.some(f=>Math.hypot(x-f.x,z-f.z)<f.r+8))continue;
+  if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r)continue;
+  spots.push([x,h,z]);}
+ const trunkIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22,0.4,2.6,7),
+  new THREE.MeshStandardMaterial({map:TEX.wood,color:0x9a7a56,roughness:1}),spots.length);
+ const leafIM=new THREE.InstancedMesh(new THREE.ConeGeometry(1.9,5.2,8),
+  new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95}),spots.length);
+ const leafCol=new THREE.Color();
+ spots.forEach((q,i)=>{const sc=0.8+rnd()*1.1;
+  dummy.position.set(q[0],q[1]+1.3*sc,q[2]);dummy.scale.set(sc,sc,sc);
+  dummy.rotation.set(0,rnd()*6.28,0);dummy.updateMatrix();trunkIM.setMatrixAt(i,dummy.matrix);
+  dummy.position.y=q[1]+(2.6+2.4)*sc;dummy.updateMatrix();leafIM.setMatrixAt(i,dummy.matrix);
+  const snow=q[1]>15||(q[0]<-250&&q[2]>250),dry=q[0]>500&&q[2]>300;
+  leafCol.set(snow?0x9fc4d4:(dry?0x5a6e2e:0x2e6e2e)).offsetHSL(0,0,(rnd()-0.5)*0.06);
+  leafIM.setColorAt(i,leafCol);});
+ trunkIM.castShadow=true;leafIM.castShadow=true;
+ scene.add(trunkIM);scene.add(leafIM);
+ const rockIM=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.4,0),
+  new THREE.MeshStandardMaterial({map:TEX.rock,color:0xb8ab98,roughness:1}),720);
+ let ri=0;guard=0;
+ while(ri<720&&guard++<20000){
+  const x=(rnd()*2-1)*2350,z=(rnd()*2-1)*2350,h=terrainH(x,z);
+  if(h<-1||roadDistAt(x,z)<13)continue;
+  if(FLATTEN.some(f=>Math.hypot(x-f.x,z-f.z)<f.r+4))continue;
+  const sc=0.5+rnd()*2.2;
+  dummy.position.set(x,h+0.3*sc,z);dummy.scale.set(sc,sc*0.75,sc);
+  dummy.rotation.set(rnd()*3,rnd()*3,rnd()*3);dummy.updateMatrix();
+  rockIM.setMatrixAt(ri++,dummy.matrix);}
+ rockIM.count=ri;rockIM.castShadow=true;scene.add(rockIM);}
+/* 地面判定：world=terrainH＋平台圓（廣場/試煉台/橋面/冰平台）；獨立區=舊圓形清單 */
 const grounds=[]; // {x,z,r,y}
 function addGround(x,z,r,y){grounds.push({x:x,z:z,r:r,y:y||0});}
-/* refY：只認不比目前高度高太多的地面，避免走在浮島下方被吸上去；預設只認 y<=0.6 的地面 */
-function groundYAt(x,z,refY){let best=null;const cap=(refY===undefined?0.6:refY+0.6);
+function groundYAt(x,z,refY){const cap=(refY===undefined?0.6:refY+0.6);
+ const inWorld=Math.abs(x)<=2900&&Math.abs(z)<=2900;
+ let best=inWorld?terrainH(x,z):null;
  for(const g of grounds){if(g.y>cap)continue;const dx=x-g.x,dz=z-g.z;
-  if(dx*dx+dz*dz<=g.r*g.r&&(best===null||g.y>best))best=g.y;}return best;}
-/* ================= M2 超大世界（4倍徑向，audit-levels §9） =================
-   村距600、村島半徑110、中央90、最終島(0,-1072)半徑100；城堡村外+80、神獸朝中央-75 */
-const WORLD={villageDist:600,villageR:110,centerR:90,finalX:0,finalZ:-1072,finalR:100,castleOff:80,beastOff:75};
+  if(dx*dx+dz*dz<=g.r*g.r&&(best===null||g.y>best))best=g.y;}
+ return best;}
+/* 水面判定：外海/潮汐湖/翠湖/河流（冰湖冰面走地面判定，不游泳） */
+function waterLevelAt(x,z){
+ if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*0.94)return{y:-0.9,name:"潮汐大湖"};
+ if(Math.hypot(x-CENTER_LAKE.x,z-CENTER_LAKE.z)<CENTER_LAKE.r*0.96)return{y:CENTER_LAKE.y,name:"平原翠湖"};
+ const rv=riverAt(x,z);
+ if(rv&&!rv.dry&&rv.d<8.5)return{y:rv.y,name:rv.name};
+ if(terrainH(x,z)<-2.05)return{y:-2,name:"外海"};
+ return null;}
+function envDamage(amount,label){ // 環境傷害：繞過護盾/無敵幀，死亡處理同damagePlayer
+ if(!S||S.hp<=0||player.cutscene)return;
+ S.hp-=amount;
+ if(label&&(!player._envWarn||S.playSeconds-player._envWarn>5)){
+  player._envWarn=S.playSeconds;log(label);}
+ if(S.hp<=0){S.hp=S.maxHp*0.5;log("你倒下了……在起源地下城醒來（進度保留）。");
+  teleport(0,3592,"origin");updateHUD();}}
 let curChunk=null; // 建構期間物件歸入的 LOD 區塊（group 在原點，子物件用世界座標）
 const chunkGroups=[],colliders=[],circleColliders=[],climbZones=[],updrafts=[];
 const TRIALS=[],CHESTS=[],WARPS=[],CAMPS=[],chainIslands=[],landmarkAnims=[],npcMeshes=[];
@@ -1006,8 +1284,9 @@ function resolveCollisions(pos){const pr=0.55;
  for(const c of circleColliders){if(pos.y>=c.topY-0.4)continue;
   const dx=pos.x-c.x,dz=pos.z-c.z,rr=c.r+pr,d2=dx*dx+dz*dz;
   if(d2<rr*rr&&d2>0.0001){const d=Math.sqrt(d2);pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}}}
-function updateLOD(){ // 距離剔除：遠處島嶼群組整組關閉，控制 draw call
- for(const c of chunkGroups){const dx=player.pos.x-c.x,dz=player.pos.z-c.z,rr=360+c.r;
+function updateLOD(){ // 距離剔除：遠處群組整組關閉，控制 draw call
+ if(S&&S.zone==="world")updateTerrainChunks(player.pos.x,player.pos.z);
+ for(const c of chunkGroups){const dx=player.pos.x-c.x,dz=player.pos.z-c.z,rr=520+c.r;
   c.g.visible=dx*dx+dz*dz<rr*rr;}
  for(const n of npcMeshes){const dx=player.pos.x-n.x,dz=player.pos.z-n.z;
   n.m.visible=dx*dx+dz*dz<340*340;}
@@ -1016,7 +1295,7 @@ function updateLOD(){ // 距離剔除：遠處島嶼群組整組關閉，控制 
   m.visible=dx*dx+dz*dz<460*460;}}
 
 /* ---- 起源地下城（z=400） ---- */
-const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看見
+const ORIGIN={x:0,z:3600}; // 獨立區搬離超大世界範圍，避免被看見
 (function buildOrigin(){
  curChunk=chunkAt(ORIGIN.x,ORIGIN.z,60);
  const caveTex=(rx,ry)=>{const t=TEX.rock.clone();t.needsUpdate=true;t.repeat.set(rx,ry);return t;};
@@ -1051,7 +1330,7 @@ const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看�
  curChunk=null;
 })();
 
-/* ---- 開放世界：中央島＋五村＋最終城堡＋浮島鏈（M2 超大世界） ---- */
+/* ---- 開放世界：中央平原＋五村＋最終城堡＋沿途探索點（連續大陸） ---- */
 const villagePos={};
 (function buildWorld(){
  const themes={wind:[0x7fc98a,0xe8f2e2,0x3f9d8f],water:[0x5aa8a0,0xe2eef8,0x2d6fd6],fire:[0x5a4a44,0x8a7a6e,0xc23b1e],
@@ -1113,18 +1392,73 @@ const villagePos={};
     sph(0.3,EMAT(t.color,1.1),px,py+0.55,pz,g).castShadow=false;}
    t.chest=chestVisual(px,t.y+6.4,pz,t.color);t.chestX=px;t.chestZ=pz;t.chestY=t.y+6.4;}
   TRIALS.push(t);}
- function floatIsland(x,z,y,r,color,label,dirA,content){
-  curChunk=chunkAt(x,z,r+8);
-  const top=cyl(r,r*0.9,2.6,TEXMAT("grass",color,6,2),x,y-1.3,z,curChunk,20);top.receiveShadow=true;
-  const under=cone(r*0.88,r*1.25,TEXMAT("rock",0xb8a894,6,3),x,y-2.6-r*0.62,z,curChunk);
-  under.rotation.x=Math.PI;under.castShadow=false;
+ function exploreSite(x,z,y,r,color,label,dirA,content,kind){ // 地面探索台（內容id不變，依類型裝飾）
+  curChunk=chunkAt(x,z,r+30);
+  y=terrainH(x,z); // 壓平平台y≈0（瞭望點/遺跡不壓平，貼自然地形）
+  const disc=cyl(r,r*1.04,0.5,TEXMAT("stone",0xcfc4ae,6,1),x,y-0.13,z,curChunk,22);disc.receiveShadow=true;
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(r-0.4,0.22,8,36),EMAT(color,0.55));
+  rim.rotation.x=Math.PI/2;rim.position.set(x,y+0.16,z);curChunk.add(rim);
   cone(0.9,3.2,EMAT(color,0.9),x+r*0.55,y+1.4,z-r*0.4,curChunk).castShadow=false;
-  if(rndSeed(x*3+z)>0.45)tree(x-r*0.45,z+r*0.35,0.85,undefined,y);
-  addGround(x,z,r,y);
-  const isl={x:x,z:z,y:y,r:r,label:label,dirA:dirA};chainIslands.push(isl);
-  updraftPad(x+Math.cos(dirA)*r*0.52,z+Math.sin(dirA)*r*0.52,y);
+  if(kind==="camp"){ // 營地：帳篷＋營火＋木箱
+   const tent=cone(3.2,3.6,TEXMAT("cloth",0x8a6a4a,3,2),x-4,y+1.8,z+3,curChunk);tent.rotation.y=0.6;
+   cyl(0.16,0.16,2.2,TEXMAT("wood",0x6e4e2e,1,1),x+2.5,y+0.3,z-2,curChunk,6).rotation.z=1.2;
+   sph(0.55,EMAT(0xff8a3a,1.6),x+2.5,y+0.75,z-2,curChunk).castShadow=false;
+   box(1.5,1.5,1.5,TEXMAT("wood",0x9a7a56,2,2),x+5,y+0.75,z+3.5,curChunk);}
+  else if(kind==="chest"){ // 寶箱小祠：四柱＋頂石
+   [[-3.4,-3.4],[3.4,-3.4],[-3.4,3.4],[3.4,3.4]].forEach(o=>
+    cyl(0.42,0.55,4.4,TEXMAT("stone",0xd8ccb8,2,3),x+o[0],y+2.2,z+o[1],curChunk,8));
+   box(9,0.7,9,TEXMAT("stone",0xc9bda2,4,1),x,y+4.75,z,curChunk);}
+  else if(kind==="lookout"){ // 瞭望塔：石塔＋旗＋望遠鏡台
+   cyl(2.2,3.2,9,TEXMAT("stone",0xd8ccb8,4,4),x,y+4.5,z,curChunk,10);
+   addCircleCollider(x,z,3.4,y+9,"lookout");addGround(x,z,3.2,y+9);
+   cyl(0.09,0.09,4.6,TEXMAT("wood",0x6e4e2e,1,2),x,y+11.2,z,curChunk,6);
+   box(2.6,1.1,0.14,EMAT(color,0.8),x+1.35,y+12.6,z,curChunk).castShadow=false;
+   box(3.6,0.5,3.6,TEXMAT("wood",0x8a6238,3,1),x,y+9.1,z,curChunk);}
+  else if(kind==="ruin"){ // 遺跡：斷柱＋倒塌石塊
+   [[-4,-3,5.5],[4,-3,3.2],[-4,3.5,2.4],[4,3.5,6.2]].forEach(o=>
+    cyl(0.85,1.05,o[2],TEXMAT("stone",0xc4b498,3,3),x+o[0],y+o[2]/2,z+o[1],curChunk,9));
+   const fallen=cyl(0.85,0.85,5,TEXMAT("stone",0xb8a888,3,2),x,y+0.85,z+6.5,curChunk,9);
+   fallen.rotation.z=Math.PI/2;fallen.rotation.y=0.5;
+   box(4.6,1.1,3,TEXMAT("stone",0xc9bda2,3,1),x,y+0.55,z-5.5,curChunk);}
+  else if(rndSeed(x*3+z)>0.45)tree(x-r*0.45,z+r*0.35,0.85,undefined,y);
+  addGround(x,z,r,y+0.12);
+  const isl={x:x,z:z,y:y+0.12,r:r,label:label,dirA:dirA,kind:kind||"trial"};chainIslands.push(isl);
   if(content)content(isl);
   curChunk=null;return isl;}
+ function bridge(cx,cz,alongZ){ // 木橋：橋面平台圓＋欄杆＋橋墩（峽谷由terrainH下切）
+  curChunk=chunkAt(cx,cz,60);const deckY=0.55,len=68,wid=8.4;
+  const dx=alongZ?0:1,dz=alongZ?1:0,px=dz,pz=dx;
+  for(let t=-len/2;t<=len/2;t+=4){
+   const bx=cx+dx*t,bz=cz+dz*t;
+   const plank=box(alongZ?wid:4.1,0.5,alongZ?4.1:wid,TEXMAT("wood",0xa87c4e,3,1),bx,deckY-0.25,bz,curChunk);
+   plank.receiveShadow=true;addGround(bx,bz,4.6,deckY);}
+  [-1,1].forEach(side=>{for(let t=-len/2;t<=len/2;t+=8.5){
+    const bx=cx+dx*t+px*side*(wid/2-0.3),bz=cz+dz*t+pz*side*(wid/2-0.3);
+    cyl(0.16,0.2,1.5,TEXMAT("wood",0x7a5636,1,1),bx,deckY+0.75,bz,curChunk,7);
+    addCircleCollider(bx,bz,0.42,deckY+1.5,"bridgeRail");}
+   const rail=box(alongZ?0.28:len,0.24,alongZ?len:0.28,TEXMAT("wood",0x8a6238,6,1),
+    cx+px*side*(wid/2-0.3),deckY+1.42,cz+pz*side*(wid/2-0.3),curChunk);});
+  [-22,0,22].forEach(t=>{const bx=cx+dx*t,bz=cz+dz*t;
+   cyl(1.1,1.5,11,TEXMAT("stone",0x9a8f7c,3,4),bx,deckY-5.5,bz,curChunk,10);});
+  curChunk=null;}
+ function stationVisual(st){ // 驛站：小屋＋馬廄棚＋招牌柱＋傳送祭壇
+  curChunk=chunkAt(st.x,st.z,70);
+  const a=Math.atan2(-st.z,-st.x);
+  house(st.x,st.z,-a+Math.PI/2,0xe8dfc8,0x8a5a3a);
+  const sx=st.x+Math.cos(a+1.2)*11,sz=st.z+Math.sin(a+1.2)*11;
+  box(9,0.4,6,TEXMAT("wood",0x8a6238,4,2),sx,3.4,sz,curChunk).rotation.y=-a;
+  [[-4,-2.4],[4,-2.4],[-4,2.4],[4,2.4]].forEach(o=>
+   cyl(0.18,0.22,3.4,TEXMAT("wood",0x7a5636,1,2),sx+o[0],1.7,sz+o[1],curChunk,7));
+  box(7,0.9,0.5,TEXMAT("wood",0x6e4e2e,3,1),sx,0.45,sz+2.6,curChunk);
+  const signX=st.x+Math.cos(a)*9,signZ=st.z+Math.sin(a)*9;
+  cyl(0.16,0.2,4.6,TEXMAT("wood",0x7a5636,1,2),signX,2.3,signZ,curChunk,7);
+  box(3.4,1.1,0.22,TEXMAT("wood",0xd8b878,2,1),signX,4.1,signZ,curChunk).rotation.y=-a+Math.PI/2;
+  sph(0.34,EMAT(0xffc46e,1.5),signX,4.95,signZ,curChunk).castShadow=false;
+  const pl=new THREE.PointLight(0xffc46e,0.8,38);pl.position.set(st.x,4.2,st.z);curChunk.add(pl);
+  tree(st.x+14,st.z-9,1.05);tree(st.x-13,st.z+10,0.9);
+  addWarp(st.id,st.name+"祭壇",st.x+Math.cos(a-1.1)*10,st.z+Math.sin(a-1.1)*10,
+   0xffc46e,"抵達"+st.name,()=>false,true);
+  curChunk=null;}
  function landmark(v,lx,lz,ux,uz,tx,tz){ // 每村遠景大地標（高60-90，獨立LOD區塊半徑400，遠處導引視線）
   const keep=curChunk;curChunk=chunkAt(lx,lz,400);
   const g=curChunk;
@@ -1185,7 +1519,7 @@ const villagePos={};
   curChunk=keep;
   pillar(lx,lz,v.color,160);}
 
- /* ---- 中央島 ---- */
+ /* ---- 中央平原城鎮 ---- */
  curChunk=chunkAt(0,0,WORLD.centerR);CENTER_CHUNKS.center=curChunk;
  island(0,0,WORLD.centerR,0x6fae56);addGround(0,0,WORLD.centerR,0);
  cyl(15,15,0.35,TEXMAT("stone",0xffffff,6,6),0,0.18,10,curChunk,24);addGround(0,10,15,0.35);
@@ -1198,13 +1532,18 @@ const villagePos={};
   tree(x,z,0.9+rndSeed(i*7)*0.7);}
  tower(0,-16,34,0xd8d2c4,0x4b2fb8); // 中央瞭望塔
  sph(2.4,EMAT(0xffe97a,1.2),0,39.5,-16,curChunk).castShadow=false;
- addWarp("center","中央島祭壇",0,28,0xffe97a,"教學完成（搭升降梯到地面）",()=>S.tutorial>=3,false);
+ addWarp("center","中央平原祭壇",0,28,0xffe97a,"教學完成（搭升降梯到地面）",()=>S.tutorial>=3,false);
  trialStructure({id:"center-0",type:"combat",x:54,z:26,y:0,color:0xffe97a,dirA:0});
  trialStructure({id:"center-1",type:"switches",x:-56,z:20,y:0,color:0xffe97a,dirA:1});
  trialStructure({id:"center-2",type:"platforms",x:36,z:-58,y:0,color:0xffe97a,dirA:2.4});
- addChest("center-0",-42,0,-46,0xffe97a,"中央島寶箱");
- addChest("center-1",64,0,-16,0xffe97a,"中央島寶箱");
- VILLAGES.forEach(v=>updraftPad(Math.cos(v.angle)*78,Math.sin(v.angle)*78,0)); // 朝五村的起飛氣流
+ addChest("center-0",-42,0,-46,0xffe97a,"中央平原寶箱");
+ addChest("center-1",64,0,-16,0xffe97a,"中央平原寶箱");
+ for(let i=0;i<7;i++){const a=i/7*6.28+0.75; // 中央城鎮外圈（平台r140）
+  if(Math.abs(Math.atan2(Math.sin(a+Math.PI/2),Math.cos(a+Math.PI/2)))<0.42)continue;
+  house(Math.cos(a)*108,Math.sin(a)*108,-a+Math.PI/2,0xe2d8be,0x6a4a8a);}
+ for(let i=0;i<16;i++){const a=rndSeed(i*41+9)*6.28,r=86+rndSeed(i*17)*42;
+  tree(Math.cos(a)*r,Math.sin(a)*r,0.9+rndSeed(i*3)*0.7);}
+ VILLAGES.forEach(v=>updraftPad(Math.cos(v.angle)*136,Math.sin(v.angle)*136,0)); // 朝五村的起飛氣流
  curChunk=null;
  pillar(0,-16,0xffe97a,170);
 
@@ -1214,7 +1553,7 @@ const villagePos={};
   const x=ux*WORLD.villageDist,z=uz*WORLD.villageDist;villagePos[v.id]={x:x,z:z};
   v.castlePos={x:x+ux*WORLD.castleOff,z:z+uz*WORLD.castleOff};
   v.beastPos={x:x-ux*WORLD.beastOff,z:z-uz*WORLD.beastOff};
-  v.landmarkPos={x:x+tx*64,z:z+tz*64};
+  v.landmarkPos={x:x+tx*80,z:z+tz*80};
   const th=themes[v.id];
   const L=(du,dt)=>({x:x+ux*du+tx*dt,z:z+uz*du+tz*dt});
   curChunk=chunkAt(x,z,WORLD.villageR);CENTER_CHUNKS[v.id]=curChunk;
@@ -1264,100 +1603,118 @@ const villagePos={};
   p=L(24,86);addChest("village-"+v.id+"-1",p.x,0,p.z,v.color,v.name+"寶箱");
   p=L(-18,15);addWarp("elder-"+v.id,v.name+"長老祭壇",p.x,p.z,v.color,"首次抵達"+v.name,
    ()=>{const st=villageState(v.id);return st.elderMet||st.crisisDone||st.bossDone||st.beastDone||st.attacked;},true);
-  p=L(50,18);addWarp("castle-"+v.id,v.castle+"前庭祭壇",p.x,p.z,v.color,"解除"+v.name+"危機",
+  p=L(88,22);addWarp("castle-"+v.id,v.castle+"前庭祭壇",p.x,p.z,v.color,"解除"+v.name+"危機",
    ()=>{const st=villageState(v.id);return st.crisisDone||st.bossDone||st.attacked;},false);
-  p=L(-75,21);addWarp("beast-"+v.id,v.beast+"棲地祭壇",p.x,p.z,v.color,"解救"+v.beast+"（魔王：攻下"+v.name+"）",
+  p=L(-142,22);addWarp("beast-"+v.id,v.beast+"棲地祭壇",p.x,p.z,v.color,"解救"+v.beast+"（魔王：攻下"+v.name+"）",
    ()=>{const st=villageState(v.id);return st.beastDone||st.attacked;},false);
-  p=L(-97,0);updraftPad(p.x,p.z,0); // 回中央的起飛點
-  p=L(96,28);updraftPad(p.x,p.z,0); // 城堡旁外側起飛點（翼風村往最終城堡浮島鏈）
-  p=L(0,97);updraftPad(p.x,p.z,0);  // 環形鏈起飛點
-  p=L(0,-97);updraftPad(p.x,p.z,0);
+  p=L(-128,40);updraftPad(p.x,p.z,0); // 回中央的起飛點
+  p=L(142,34);updraftPad(p.x,p.z,0); // 城堡旁外側起飛點
+  p=L(0,136);updraftPad(p.x,p.z,0);  // 環道方向起飛點
+  p=L(0,-136);updraftPad(p.x,p.z,0);
   landmark(v,v.landmarkPos.x,v.landmarkPos.z,ux,uz,tx,tz);
   curChunk=null;});
 
  /* ---- 最終城堡島 ---- */
  curChunk=chunkAt(WORLD.finalX,WORLD.finalZ,WORLD.finalR);CENTER_CHUNKS.final=curChunk;
  island(WORLD.finalX,WORLD.finalZ,WORLD.finalR,0x8a94b8);addGround(WORLD.finalX,WORLD.finalZ,WORLD.finalR,0);
- cyl(17,17,0.35,TEXMAT("stone",0xffffff,6,6),0,0.18,-1094,curChunk,24);addGround(0,-1094,17,0.35);
+ cyl(17,17,0.35,TEXMAT("stone",0xffffff,6,6),0,0.18,WORLD.finalZ-22,curChunk,24);addGround(0,WORLD.finalZ-22,17,0.35);
  for(let i=0;i<6;i++){const a=i/6*6.28+0.5;
-  if(Math.sin(a)<-0.45)continue;house(Math.cos(a)*62,-1072+Math.sin(a)*62,-a+Math.PI/2,0xe8eaf2,0xc9a83a);}
+  if(Math.sin(a)<-0.45)continue;house(Math.cos(a)*62,WORLD.finalZ+Math.sin(a)*62,-a+Math.PI/2,0xe8eaf2,0xc9a83a);}
  for(let i=0;i<16;i++){const a=rndSeed(i*19+3)*6.28,r=24+rndSeed(i*23)*66;
-  const px=Math.cos(a)*r,pz=-1072+Math.sin(a)*r;
-  if(Math.hypot(px,pz+1128)<36)continue;tree(px,pz,0.9+rndSeed(i*5)*0.6,0xc9d4f2);}
- box(42,30,34,0xe8eaf2,0,15,-1128);
- addCollider(-21,21,-1145,-1111,30,"finalCastle");
- const froof=cone(30,12,TEXMAT("roof",0xc9a83a,6,2),0,36,-1128);froof.rotation.y=Math.PI/4;froof.scale.z=0.8;
- tower(-25,-1144,46,0xd8dce8,0xc9a83a);tower(25,-1144,46,0xd8dce8,0xc9a83a);tower(0,-1154,62,0xe8eaf2,0xc9a83a);
- box(8.5,14,0.8,EMAT(0xffe97a,0.9),0,7,-1110.4);
- addWarp("final","最終城堡祭壇",19,-1088,0xffe97a,"處理混沌龍之後",()=>S.chaosDone||S.finalDone,false);
- addChest("final-0",-54,0,-1042,0xffd97a,"最終城堡島寶箱");
- addChest("final-1",56,0,-1112,0xffd97a,"最終城堡島寶箱");
- CAMPS.push({id:"camp-final",x:-42,z:-1114,y:0,label:"最終城堡島魔物營地",spawned:false});
- updraftPad(0,-984,0);
+  const px=Math.cos(a)*r,pz=WORLD.finalZ+Math.sin(a)*r;
+  if(Math.hypot(px,pz-(WORLD.finalZ-56))<36)continue;tree(px,pz,0.9+rndSeed(i*5)*0.6,0xc9d4f2);}
+ box(42,30,34,0xe8eaf2,0,15,WORLD.finalZ-56);
+ addCollider(-21,21,WORLD.finalZ-73,WORLD.finalZ-39,30,"finalCastle");
+ const froof=cone(30,12,TEXMAT("roof",0xc9a83a,6,2),0,36,WORLD.finalZ-56);froof.rotation.y=Math.PI/4;froof.scale.z=0.8;
+ tower(-25,WORLD.finalZ-72,46,0xd8dce8,0xc9a83a);tower(25,WORLD.finalZ-72,46,0xd8dce8,0xc9a83a);tower(0,WORLD.finalZ-82,62,0xe8eaf2,0xc9a83a);
+ box(8.5,14,0.8,EMAT(0xffe97a,0.9),0,7,WORLD.finalZ-38.4);
+ addWarp("final","最終城堡祭壇",19,WORLD.finalZ-16,0xffe97a,"處理混沌龍之後",()=>S.chaosDone||S.finalDone,false);
+ addChest("final-0",-54,0,WORLD.finalZ+30,0xffd97a,"最終城堡寶箱");
+ addChest("final-1",56,0,WORLD.finalZ-40,0xffd97a,"最終城堡寶箱");
+ CAMPS.push({id:"camp-final",x:-42,z:WORLD.finalZ-42,y:0,label:"最終城堡魔物營地",spawned:false});
+ updraftPad(0,WORLD.finalZ+96,0);
  curChunk=null;
- pillar(0,-1128,0xffe97a,190);
+ pillar(0,WORLD.finalZ-56,0xffe97a,190);
  [0x9fe8d8,0x3f8fe8,0xe85a2d,0xbfe6ff,0xb48cff].forEach((c,i)=>{ // 五色光球環繞最終城堡
   const orb=new THREE.Mesh(new THREE.SphereGeometry(2.4,14,10),new THREE.MeshBasicMaterial({color:c,fog:false}));
-  orb.position.set(Math.cos(i/5*6.28)*30,64,-1128+Math.sin(i/5*6.28)*30);scene.add(orb);
+  orb.position.set(Math.cos(i/5*6.28)*30,64,WORLD.finalZ-56+Math.sin(i/5*6.28)*30);scene.add(orb);
   landmarkAnims.push({obj:orb,kind:"finalOrb",phase:i/5*6.28});});
 
- /* ---- 浮島鏈：中央→每村（6座） ---- */
- const radialD=[150,215,280,345,410,462],radialY=[6,14,20,14,8,4];
- VILLAGES.forEach((v,vi)=>{
-  const ux=Math.cos(v.angle),uz=Math.sin(v.angle),tx=-uz,tz=ux;
-  radialD.forEach((d,i)=>{
-   const lat=i%2?9:-9,x=ux*d+tx*lat,z=uz*d+tz*lat,y=radialY[i];
-   const label=v.name+"浮島鏈"+(i+1);
-   floatIsland(x,z,y,13+(i%3),v.color,label,v.angle,isl=>{
-    if(i===1||i===3||i===4)
-     trialStructure({id:"chain-"+v.id+"-"+i,type:["combat","switches","climb","platforms"][(vi+i)%4],
-      x:x,z:z,y:y,color:v.color,dirA:v.angle+Math.PI});
-    else if(i===0||i===5)addChest("chain-"+v.id+"-"+i,x,y,z,v.color,label+"寶箱");
-    else CAMPS.push({id:"camp-chain-"+v.id,x:x,z:z,y:y,label:label+"魔物營地",spawned:false});});});});
- /* ---- 環形浮島鏈：相鄰村之間（每段7座） ---- */
+ /* ---- 沿途探索點：探索台（id不變，營地/寶箱祠/試煉分類裝飾） ---- */
  const ringTrialCount=[2,2,2,1,1];
- for(let seg=0;seg<5;seg++){
-  const v1=VILLAGES[seg],v2=VILLAGES[(seg+1)%5];
-  for(let i=0;i<7;i++){
-   const t=(i+1)/8,a=v1.angle+(Math.PI*2/5)*t,r=520+Math.sin(t*Math.PI)*40;
-   const x=Math.cos(a)*r,z=Math.sin(a)*r,y=8+Math.sin(t*Math.PI)*14+(i%2)*3;
-   const label=v1.name+"→"+v2.name+"環形浮島"+(i+1);
-   floatIsland(x,z,y,13+(i%3),i%2?v2.color:v1.color,label,a+Math.PI/2,isl=>{
-    const trialIdx=ringTrialCount[seg]===2?[2,4]:[3];
-    if(trialIdx.indexOf(i)>=0)
-     trialStructure({id:"ring-"+seg+"-"+i,type:["switches","platforms","combat","climb"][(seg+i)%4],
-      x:x,z:z,y:y,color:v1.color,dirA:a+Math.PI});
-    else if(i===0||i===6)addChest("ring-"+seg+"-"+i,x,y,z,v1.color,label+"寶箱");
-    else if(i===1||i===5)CAMPS.push({id:"camp-ring-"+seg+"-"+i,x:x,z:z,y:y,label:label+"魔物營地",spawned:false});});}}
- /* ---- 最終城堡浮島鏈（翼風村→最終島） ---- */
- [[-14,-762,10],[14,-828,18],[-14,-892,24],[10,-948,14]].forEach((p,i)=>{
-  const label="最終城堡浮島鏈"+(i+1);
-  floatIsland(p[0],p[1],p[2],15,0xaab4d4,label,-Math.PI/2,isl=>{
-   if(i===1)CAMPS.push({id:"camp-finalchain",x:p[0],z:p[1],y:p[2],label:label+"魔物營地",spawned:false});
-   else addChest("final-chain-"+i,p[0],p[2],p[1],0xffd97a,label+"寶箱");});});
- /* 漂浮碎島裝飾＋雲（分區剔除） */
- for(let i=0;i<56;i++){const a=rndSeed(i*37+11)*6.28,r=130+rndSeed(i*41+3)*1020;
-  const x=Math.cos(a)*r,z=Math.sin(a)*r,y=-16-rndSeed(i*13)*28;
-  curChunk=chunkAt(x,z,26);
-  cyl(4+rndSeed(i*7)*7,3,2.4,0x6fae56,x,y,z,curChunk,10).castShadow=false;
-  cone(4.5,7,0x6b5a4a,x,y-4.6,z,curChunk).rotation.x=Math.PI;
+ CHAIN_SITES.forEach(q=>{
+  if(q.kind==="radial"){const v=VILLAGES.find(vv=>vv.id===q.village),vi=VILLAGES.indexOf(v);
+   const label=v.name+"道探索點"+(q.i+1);
+   exploreSite(q.x,q.z,0,13+(q.i%3),v.color,label,v.angle,isl=>{
+    const y=isl.y;
+    if(q.i===1||q.i===3||q.i===4||q.i===7)
+     trialStructure({id:"chain-"+v.id+"-"+q.i,type:["combat","switches","climb","platforms"][(vi+q.i)%4],
+      x:q.x,z:q.z,y:y,color:v.color,dirA:v.angle+Math.PI});
+    else if(q.i===0||q.i===5||q.i===8)addChest("chain-"+v.id+"-"+q.i,q.x,y,q.z,v.color,label+"寶箱");
+    else CAMPS.push({id:q.i===2?"camp-chain-"+v.id:"camp-chain-"+v.id+"-"+q.i,x:q.x,z:q.z,y:y,label:label+"魔物營地",spawned:false});},
+    (q.i===1||q.i===3||q.i===4||q.i===7)?"trial":((q.i===0||q.i===5||q.i===8)?"chest":"camp"));}
+  else if(q.kind==="ring"){const v1=VILLAGES[q.seg],v2=VILLAGES[(q.seg+1)%5];
+   const a=v1.angle+(Math.PI*2/5)*((q.i+1)/11);
+   const label=v1.name+"→"+v2.name+"環道探索點"+(q.i+1);
+   const trialIdx=(ringTrialCount[q.seg]===2?[2,4,8]:[3,8]);
+   exploreSite(q.x,q.z,0,13+(q.i%3),q.i%2?v2.color:v1.color,label,a+Math.PI/2,isl=>{
+    const y=isl.y;
+    if(trialIdx.indexOf(q.i)>=0)
+     trialStructure({id:"ring-"+q.seg+"-"+q.i,type:["switches","platforms","combat","climb"][(q.seg+q.i)%4],
+      x:q.x,z:q.z,y:y,color:v1.color,dirA:a+Math.PI});
+    else if(q.i===0||q.i===6||q.i===7)addChest("ring-"+q.seg+"-"+q.i,q.x,y,q.z,v1.color,label+"寶箱");
+    else CAMPS.push({id:"camp-ring-"+q.seg+"-"+q.i,x:q.x,z:q.z,y:y,label:label+"魔物營地",spawned:false});},
+    trialIdx.indexOf(q.i)>=0?"trial":((q.i===0||q.i===6||q.i===7)?"chest":"camp"));}
+  else{const label="最終城堡山道探索點"+(q.i+1);
+   exploreSite(q.x,q.z,0,15,0xaab4d4,label,-Math.PI/2,isl=>{
+    if(q.i===1)CAMPS.push({id:"camp-finalchain",x:q.x,z:q.z,y:isl.y,label:label+"魔物營地",spawned:false});
+    else addChest("final-chain-"+q.i,q.x,isl.y,q.z,0xffd97a,label+"寶箱");},
+    q.i===1?"camp":"chest");}});
+ /* ---- 瞭望點/遺跡/湖心島（寶箱id新增，瞭望互動開霧在setupExplorationInteractables） ---- */
+ EXPLORE_SITES.forEach(es=>{
+  exploreSite(es.x,es.z,0,es.kind==="lookout"?13:15,
+   es.kind==="lookout"?0xffd97a:0xb8a888,es.label,0,isl=>{
+    es.y=isl.y;
+    addChest(es.id,es.x+(es.kind==="lookout"?6:0),isl.y,es.z+(es.kind==="lookout"?4:0),
+     0xffd97a,es.label+"寶箱");},es.kind);});
+ /* ---- 中央平原城堡預留地：圍欄＋告示牌（v6遷移城堡搬遷點） ---- */
+ curChunk=chunkAt(CASTLE_PLOT.x,CASTLE_PLOT.z,60);
+ for(let i=0;i<14;i++){const a=i/14*6.28;
+  if(Math.abs(Math.atan2(Math.sin(a-2.6),Math.cos(a-2.6)))<0.35)continue; // 入口缺口
+  cyl(0.14,0.18,1.6,TEXMAT("wood",0x8a6238,1,1),
+   CASTLE_PLOT.x+Math.cos(a)*24,0.8,CASTLE_PLOT.z+Math.sin(a)*24,curChunk,6);}
+ cyl(0.16,0.2,4.2,TEXMAT("wood",0x7a5636,1,2),CASTLE_PLOT.x-20,2.1,CASTLE_PLOT.z-14,curChunk,7);
+ box(4.2,1.4,0.22,TEXMAT("wood",0xd8b878,2,1),CASTLE_PLOT.x-20,3.9,CASTLE_PLOT.z-14,curChunk).rotation.y=0.7;
+ sph(0.3,EMAT(0xffc46e,1.4),CASTLE_PLOT.x-20,4.9,CASTLE_PLOT.z-14,curChunk).castShadow=false;
+ tree(CASTLE_PLOT.x+19,CASTLE_PLOT.z+15,1.1);tree(CASTLE_PLOT.x-17,CASTLE_PLOT.z+18,0.9);
+ curChunk=null;
+ /* ---- 驛站10座＋橋2座 ---- */
+ STATIONS.forEach(st=>stationVisual(st));
+ bridge(0,-800,true);   // 翼風道峽谷橋
+ bridge(1380,0,true);   // 環道東段峽谷橋
+ /* 峽谷/火山上升氣流（滑翔捷徑） */
+ curChunk=chunkAt(0,-800,60);updraftPad(26,-800,-5);updraftPad(-26,-800,-5);curChunk=null;
+ curChunk=chunkAt(1380,0,60);updraftPad(1380,26,-5);curChunk=null;
+ curChunk=chunkAt(VOLCANO.x,VOLCANO.z,80);
+ updraftPad(VOLCANO.x-120,VOLCANO.z-70,terrainH(VOLCANO.x-120,VOLCANO.z-70));curChunk=null;
+ /* 高空雲（原雲海裝飾改天空雲；漂浮碎島已刪除） */
+ for(let i=0;i<48;i++){const a=rndSeed(i*17+2)*6.28,r=300+rndSeed(i*29+5)*2050;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r,y=95+rndSeed(i*7)*45;
+  curChunk=chunkAt(x,z,90);
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.5,roughness:1});
+  for(let j=0;j<4;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(9+rndSeed(i+j)*13,14,10),cloudMat);
+   m.position.set(x+(j-1.5)*13,y+rndSeed(i*j+1)*3,z+(rndSeed(i+j*3)-0.5)*12);
+   m.scale.y=0.32;m.castShadow=false;curChunk.add(m);}
   curChunk=null;}
- for(let i=0;i<44;i++){const a=rndSeed(i*17+2)*6.28,r=150+rndSeed(i*29+5)*1000;
-  const x=Math.cos(a)*r,z=Math.sin(a)*r,y=-22-rndSeed(i*7)*24;
-  curChunk=chunkAt(x,z,60);
-  const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.55,roughness:1});
-  for(let j=0;j<4;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(6+rndSeed(i+j)*8,14,10),cloudMat);
-   m.position.set(x+(j-1.5)*8,y+rndSeed(i*j+1)*2.5,z+(rndSeed(i+j*3)-0.5)*8);
-   m.scale.y=0.35;m.castShadow=false;curChunk.add(m);}
-  curChunk=null;}
+ initTerrainMeshes();updateTerrainChunks(0,0); // 地形chunk先建中央5x5
 })();
 
 /* ---- 環境細節：草叢花、岩石、路燈、雲海、粒子 ---- */
 const ambientParticles=[];
 (function decorateWorld(){
- const centers=[{x:0,z:0,r:84,key:"center"}]
-  .concat(VILLAGES.map(v=>({x:villagePos[v.id].x,z:villagePos[v.id].z,r:104,key:v.id})))
-  .concat([{x:0,z:-1072,r:94,key:"final"}]);
+ const centers=[{x:0,z:0,r:142,key:"center"}]
+  .concat(VILLAGES.map(v=>({x:villagePos[v.id].x,z:villagePos[v.id].z,r:132,key:v.id})))
+  .concat([{x:0,z:WORLD.finalZ,r:122,key:"final"}]);
  // 草叢（InstancedMesh 一次畫完，控制效能）
  const tuftGeo=new THREE.ConeGeometry(0.34,0.9,6);
  const tuftMat=new THREE.MeshStandardMaterial({map:TEX.grass,color:0xbfe8a8,roughness:0.95});
@@ -1402,57 +1759,207 @@ function updateAmbient(dt){ambientParticles.forEach(ap=>{ap.points.position.set(
  ap.mat.color.set(col);});}
 
 /* ---- 城堡內部競技場／混沌競技場／考驗區（獨立區，遠離超大世界） ---- */
-const ARENA={x:2400,z:0},CHAOS_ARENA={x:2400,z:800},TRIAL={x:-2400,z:0};
+const ARENA={x:3600,z:0},CHAOS_ARENA={x:3600,z:1200},TRIAL={x:-3600,z:0};
 (function buildArenas(){
  curChunk=chunkAt(ARENA.x,ARENA.z,70);
- island(ARENA.x,ARENA.z,58,0x7a7268);addGround(ARENA.x,ARENA.z,58,0);
+ island(ARENA.x,ARENA.z,58,0x7a7268,true);addGround(ARENA.x,ARENA.z,58,0);
  for(let i=0;i<10;i++){const a=i/10*6.28;tower(ARENA.x+Math.cos(a)*54,ARENA.z+Math.sin(a)*54,18,0x9a9284,0x6e3a3a);}
  curChunk=chunkAt(CHAOS_ARENA.x,CHAOS_ARENA.z,76);
- island(CHAOS_ARENA.x,CHAOS_ARENA.z,64,0x4a4458,0x332e44);addGround(CHAOS_ARENA.x,CHAOS_ARENA.z,64,0);
+ island(CHAOS_ARENA.x,CHAOS_ARENA.z,64,0x4a4458,0x332e44,true);addGround(CHAOS_ARENA.x,CHAOS_ARENA.z,64,0);
  for(let i=0;i<14;i++){const a=i/14*6.28;const s=box(3,7,3,EMAT(0x8a2be2,0.35),
    CHAOS_ARENA.x+Math.cos(a)*58,9,CHAOS_ARENA.z+Math.sin(a)*58);s.rotation.set(Math.random(),Math.random(),Math.random());}
  curChunk=chunkAt(TRIAL.x,TRIAL.z,82);
- island(TRIAL.x,TRIAL.z,70,0xb8c0d8);addGround(TRIAL.x,TRIAL.z,70,0);
+ island(TRIAL.x,TRIAL.z,70,0xb8c0d8,true);addGround(TRIAL.x,TRIAL.z,70,0);
  box(30,18,24,0xe8eaf2,TRIAL.x,9,TRIAL.z-48);tower(TRIAL.x-18,TRIAL.z-54,28,0xd8dce8,0xc9a83a);tower(TRIAL.x+18,TRIAL.z-54,28,0xd8dce8,0xc9a83a);
  curChunk=null;
 })();
 
 /* ================= 生物模型 ================= */
-function beastModel(id){const g=new THREE.Group(); // 神獸約玩家10倍大
- if(id==="wind"){const b=sph(7,0xcfeee8,0,7,0,g);b.scale.set(1.7,0.32,1.15);
-  const w1=sph(6,0xbfe8dc,-10,7.4,0,g);w1.scale.set(1.5,0.16,0.8);w1.rotation.z=0.25;
-  const w2=sph(6,0xbfe8dc,10,7.4,0,g);w2.scale.set(1.5,0.16,0.8);w2.rotation.z=-0.25;
-  sph(2.2,0xe8f6f2,0,7.6,7.5,g);
-  for(let i=-1;i<=1;i++){const t=cyl(0.16,0.05,13,EMAT(0x9fe8d8,0.5),i*2.2,6.2,-11,g);t.rotation.x=1.25;t.rotation.z=i*0.18;}}
- if(id==="water"){const b=sph(7.5,0x1e5fa8,0,6,0,g);b.scale.set(1,0.85,1.9);
-  const lake=cyl(4.6,4.6,0.7,new THREE.MeshStandardMaterial({color:0x3fb8e8,transparent:true,opacity:0.85}),0,11.6,-1,g,20);
-  cone(1.2,3.4,0xff8ab0,-3.4,11.4,3,g);cone(0.9,2.6,0xffb0c9,3.6,11.2,2,g);
-  const tail=box(9,0.5,4.5,0x2d7fd6,0,6.5,-15,g);tail.rotation.x=0.35;
-  sph(0.55,EMAT(0xbfefff,1),-3.4,7.4,11.6,g);sph(0.55,EMAT(0xbfefff,1),3.4,7.4,11.6,g);}
- if(id==="fire"){const b=sph(6.4,0x2e2a2e,0,6.4,0,g);b.scale.set(1,0.95,1.55);
-  sph(3.6,0x3a3438,0,8.2,8.6,g);
-  for(let i=0;i<14;i++){const a=i/14*6.28;cone(1.1,4.6,EMAT(i%2?0xff7a1e:0xffb02e,1.15),
-    Math.cos(a)*3.9,8.2+Math.sin(a)*3.9,7.6,g).rotation.z=a+Math.PI/2;}
-  for(let i=0;i<8;i++)box(0.5,0.24,2.6,EMAT(0xff6a1e,1.2),(Math.random()-0.5)*7,7+Math.random()*3.4,(Math.random()-0.5)*12,g);
-  [[-3.4,5.5],[3.4,5.5],[-3.4,-5.5],[3.4,-5.5]].forEach(p=>cyl(1.25,1.5,6,0x2e2a2e,p[0],3,p[1],g));
-  const tail=cyl(0.32,0.14,8,0x3a3438,0,7,-12,g);tail.rotation.x=1.1;cone(1.3,3,EMAT(0xff7a1e,1.2),0,9.6,-15.4,g);}
- if(id==="ice"){const b=sph(6,0xf4f8ff,0,7.6,0,g);b.scale.set(0.95,0.95,1.6);
-  sph(2.9,0xffffff,0,10.6,8.8,g);cone(0.9,3.4,0xe8f2ff,0,9.4,11.6,g).rotation.x=1.9;
-  [-2.6,2.6].forEach(x=>{cyl(0.4,0.6,7,EMAT(0xbfe6ff,0.45),x,15.5,8.2,g);
-   for(let i=0;i<5;i++){const br=cyl(0.16,0.3,3.6,EMAT(0xd8f2ff,0.5),x+(x<0?-1.4:1.4),13.6+i*1.15,8.2,g);br.rotation.z=(x<0?1:-1)*0.85;}
-   cone(0.5,1.8,EMAT(0xffffff,0.7),x,18.6,8.2,g);});
-  [[-3,5.6],[3,5.6],[-3,-5.6],[3,-5.6]].forEach(p=>cyl(0.85,0.65,7.4,0xeef4ff,p[0],3.7,p[1],g));}
- if(id==="thunder"){const dome=sph(8.4,new THREE.MeshStandardMaterial({color:0x4a3a7a,transparent:true,opacity:0.92,roughness:0.6}),0,11,0,g);
-  dome.scale.y=0.72;
-  for(let i=0;i<10;i++)sph(0.7,EMAT(0xffe97a,1.5),(Math.random()-0.5)*11,10+Math.random()*4,(Math.random()-0.5)*11,g);
-  for(let i=0;i<16;i++){const a=i/16*6.28;const t=cyl(0.2,0.07,10.5,EMAT(0xb48cff,0.65),
-    Math.cos(a)*6.4,4.6,Math.sin(a)*6.4,g);t.rotation.z=Math.cos(a)*0.16;t.rotation.x=-Math.sin(a)*0.16;
-   sph(0.42,EMAT(0xffe97a,1.5),Math.cos(a)*7.2,-0.4,Math.sin(a)*7.2,g);}}
- // 神獸發光紋路與鰭/鬃細節
- for(let i=0;i<10;i++){const a=i/10*6.28;const rune=sph(0.32,EMAT(0xffffff,0.85),Math.cos(a)*5.8,8.6+Math.sin(i*2.1)*1.6,Math.sin(a)*5.8,g);rune.scale.set(1,0.45,1);rune.castShadow=false;}
- [-1,1].forEach(side=>{const fin=cone(1.5,5.2,new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.5,roughness:0.4,side:THREE.DoubleSide}),side*8.6,7.8,-2,g);
-  fin.rotation.z=side*1.25;fin.scale.z=0.22;});
+function beastModel(id){const g=new THREE.Group(); // 古代機械神獸（原創）：石材裝甲＋金屬關節＋發光核心紋路
+ const elem={wind:0x9fe8d8,water:0x3f8fe8,fire:0xff7a1e,ice:0xbfe6ff,thunder:0xffe97a}[id];
+ const stone=TEXMAT("stone",id==="ice"?0xd8e4ea:(id==="fire"?0x8a7a6e:0xb0a894),5,3);
+ const stone2=TEXMAT("stone",id==="thunder"?0x7a7a96:0x9a8f7c,4,3);
+ const metal=new THREE.MeshStandardMaterial({color:0x3d434f,roughness:0.38,metalness:0.85});
+ const brass=new THREE.MeshStandardMaterial({color:0x9a7434,roughness:0.32,metalness:0.9});
+ const glow=EMAT(elem,1.35),glowSoft=EMAT(elem,0.7);
+ const body=new THREE.Group();g.add(body);
+ const A={body:body,head:null,legs:[],wings:[],tail:[],tentacles:[],fins:[],core:null,rings:[],arcs:[],phase:Math.random()*6.28,lastSpeed:0};
+ g.userData.anim=A;
+ function plate(w,h,d,x,y,z,parent,mat){const m=box(w,h,d,mat||stone,x,y,z,parent||body);return m;}
+ function seam(w,h,d,x,y,z,parent){const m=box(w,h,d,glowSoft,x,y,z,parent||body);m.castShadow=false;return m;}
+ function coreAt(x,y,z,r){const c=sph(r,glow,x,y,z,body);c.castShadow=false;A.core=c;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.55,0.16,8,36),brass);
+  ring.position.set(x,y,z);body.add(ring);A.rings.push(ring);
+  const ring2=new THREE.Mesh(new THREE.TorusGeometry(r*1.9,0.1,8,36),glowSoft);
+  ring2.position.set(x,y,z);ring2.rotation.x=Math.PI/2.4;body.add(ring2);A.rings.push(ring2);return c;}
+ function saddle(x,y,z){plate(4.6,0.5,5.2,x,y,z,body,brass);plate(3.6,0.7,4.2,x,y+0.45,z,body,metal);
+  seam(3.8,0.18,0.3,x,y+0.25,z+2.4);seam(3.8,0.18,0.3,x,y+0.25,z-2.4);}
+ function mechLeg(x,z,hipY,upper,lower,phase,thick){ // 機械肢：髖樞紐→大腿→膝樞紐→小腿→爪足
+  const hip=new THREE.Group();hip.position.set(x,hipY,z);body.add(hip);
+  sph(thick*1.25,brass,0,0,0,hip);
+  const up=cyl(thick*0.72,thick*0.95,upper,metal,0,-upper/2,0,hip,10);
+  plate(thick*2.1,upper*0.72,thick*2.4,(x>0?thick*0.55:-thick*0.55),-upper/2,0,hip,stone2);
+  seam(0.22,upper*0.6,0.22,(x>0?thick*1.65:-thick*1.65),-upper/2,0,hip);
+  const knee=new THREE.Group();knee.position.set(0,-upper,0);hip.add(knee);
+  sph(thick*1.05,brass,0,0,0,knee);
+  cyl(thick*0.55,thick*0.75,lower,metal,0,-lower/2,0,knee,10);
+  plate(thick*1.7,lower*0.6,thick*1.9,0,-lower/2,-thick*0.4,knee,stone);
+  plate(thick*2.2,thick*0.9,thick*3.2,0,-lower-thick*0.3,thick*0.7,knee,metal); // 爪足
+  for(let tI=-1;tI<=1;tI++)cone(thick*0.34,thick*1.5,brass,tI*thick*0.75,-lower-thick*0.35,thick*2.5,knee).rotation.x=Math.PI/2.2;
+  A.legs.push({hip:hip,knee:knee,phase:phase});return hip;}
+ function tailChain(x,y,z,segs,segLen,r0,tipMat){let parent=body,px=x,py=y,pz=z;
+  for(let i=0;i<segs;i++){const piv=new THREE.Group();piv.position.set(px,py,pz);parent.add(piv);
+   const r=r0*(1-i/(segs+1.5));
+   cyl(r*0.8,r,segLen,i%2?metal:stone2,0,0,-segLen/2,piv,9).rotation.x=Math.PI/2;
+   sph(r*1.05,brass,0,0,-segLen,piv);
+   if(i%2===0)seam(r*1.7,0.2,0.24,0,r*0.9,-segLen/2,piv);
+   A.tail.push(piv);parent=piv;px=0;py=0;pz=-segLen;}
+  if(tipMat){const tip=cone(r0*1.3,segLen*1.5,tipMat,0,0,-segLen*0.8,parent);
+   tip.rotation.x=-Math.PI/2;tip.castShadow=false;}}
+ function headBase(x,y,z){const h=new THREE.Group();h.position.set(x,y,z);body.add(h);A.head=h;return h;}
+ if(id==="wind"){ // 雲海天鰩・機械鰩：石板翼＋三條緞帶尾
+  const hull=sph(6.4,stone,0,7.4,0,body);hull.scale.set(1.25,0.42,1.5);
+  plate(7.5,1.1,10.5,0,8.5,-0.5,body,stone2);
+  for(let i=0;i<5;i++)seam(0.28,0.2,8.6,-3+i*1.5,9.15,-0.5);
+  coreAt(0,9.3,1.5,1.35);saddle(0,9.0,-3.4);
+  const head=headBase(0,7.7,8.6);
+  const prow=cone(2.5,6.5,stone2,0,0,2.6,head);prow.rotation.x=Math.PI/2.15;prow.scale.y=1;
+  sph(0.5,glow,-1.7,0.5,2.2,head).castShadow=false;sph(0.5,glow,1.7,0.5,2.2,head).castShadow=false;
+  [-1,1].forEach(side=>{const horn=cone(0.5,4.6,brass,side*2.3,1.2,0.6,head);
+   horn.rotation.z=side*0.7;horn.rotation.x=-0.5;});
+  [-1,1].forEach(side=>{const wing=new THREE.Group();wing.position.set(side*4.6,7.8,0.6);
+   wing.userData.side=side;body.add(wing);A.wings.push(wing);
+   let parent=wing,px=0;
+   for(let i=0;i<3;i++){const seg=new THREE.Group();seg.position.set(px,0,-i*0.7);parent.add(seg);
+    const w=6.4-i*1.1;
+    const pl=plate(w,0.55,7.6-i*1.5,side*w/2,-i*0.22,0,seg,i%2?stone2:stone);
+    pl.rotation.y=side*i*0.1;
+    seam(w*0.9,0.18,0.3,side*w/2,0.36,2.6-i*0.5,seg);
+    cyl(0.42,0.42,6.6-i*1.2,brass,0,0,0,seg,9).rotation.x=Math.PI/2;
+    A.wings.push(seg);seg.userData.side=side;parent=seg;px=side*w;}});
+  for(let i=-1;i<=1;i++)tailChain(i*2.4,7.0,-8.6,4,3.6,0.55,glowSoft);
+ }
+ else if(id==="water"){ // 深海巨鯨・機械鯨：分節船體＋背上湖盆＋機械尾鰭
+  for(let i=0;i<5;i++){const zz=8.5-i*4.4,rr=5.6-Math.abs(i-1.6)*0.85;
+   const seg=sph(rr,i%2?stone2:stone,0,7.2,zz,body);seg.scale.set(1,0.88,0.82);
+   const band=new THREE.Mesh(new THREE.TorusGeometry(rr*0.96,0.34,8,30),brass);
+   band.position.set(0,7.2,zz-2.1);body.add(band);
+   seam(rr*1.5,0.24,0.24,0,7.2+rr*0.82,zz);}
+  const basin=cyl(4.4,3.6,1.1,stone2,0,11.9,-1.5,body,22);
+  const lake=cyl(3.9,3.9,0.55,new THREE.MeshStandardMaterial({color:0x2d9fd8,transparent:true,opacity:0.88,roughness:0.1,metalness:0.4,emissive:0x0a3a5e,emissiveIntensity:0.5}),0,12.55,-1.5,body,22);
+  lake.castShadow=false;
+  cone(1.0,3.0,EMAT(0xff8ab0,0.7),-2.8,13.4,0.6,body);cone(0.75,2.3,EMAT(0xffb0c9,0.7),2.7,13.1,-3.4,body);
+  coreAt(0,8.2,12.6,1.25);saddle(0,11.2,5.6);
+  const head=headBase(0,7.4,11.8);
+  plate(6.8,2.6,4.6,0,-1.5,1.4,head,metal); // 下顎甲
+  for(let i=-2;i<=2;i++)cone(0.34,1.7,brass,i*1.25,-0.1,3.4,head).rotation.x=Math.PI;
+  sph(0.55,glow,-3.6,1.3,1.8,head).castShadow=false;sph(0.55,glow,3.6,1.3,1.8,head).castShadow=false;
+  [-1,1].forEach(side=>{const fin=new THREE.Group();fin.position.set(side*5.2,6.4,4.5);
+   fin.userData.side=side;body.add(fin);A.fins.push(fin);
+   const pl=plate(7.2,0.5,3.6,side*3.6,-0.4,0,fin,stone2);pl.rotation.y=side*-0.25;
+   seam(6.2,0.18,0.28,side*3.6,0.05,1.4,fin);
+   sph(0.85,brass,0,0,0,fin);});
+  const tailPiv=new THREE.Group();tailPiv.position.set(0,7.4,-11.5);body.add(tailPiv);A.tail.push(tailPiv);
+  cyl(1.5,0.9,5.5,metal,0,0,-2.6,tailPiv,11).rotation.x=Math.PI/2;
+  [-1,1].forEach(side=>{const fluke=plate(6.8,0.55,3.8,side*3.5,0.4,-6.2,tailPiv,stone);
+   fluke.rotation.y=side*0.38;seam(5.6,0.18,0.3,side*3.5,0.78,-6.2,tailPiv);});
+ }
+ else if(id==="fire"){ // 熔岩巨獅・機械獅：四肢＋金屬鬃毛＋熔爐核心
+  const torso=sph(6.2,stone,0,8.7,0,body);torso.scale.set(0.98,0.92,1.5);
+  plate(8.6,2.2,11,0,11.2,-0.6,body,stone2);
+  for(let i=0;i<4;i++)seam(0.3,0.22,9.6,-2.7+i*1.8,12.4,-0.6);
+  coreAt(0,8.4,7.6,1.7);saddle(0,12.2,-2.2);
+  const head=headBase(0,10.2,8.8);
+  const skull=sph(3.4,stone,0,0,0.8,head);skull.scale.set(1,0.95,1.05);
+  plate(4.4,2.2,3.6,0,-1.5,3.2,head,metal);
+  for(let i=-2;i<=2;i++)cone(0.3,1.5,brass,i*0.95,-2.5,4.6,head).rotation.x=Math.PI;
+  sph(0.5,glow,-1.8,0.9,3.4,head).castShadow=false;sph(0.5,glow,1.8,0.9,3.4,head).castShadow=false;
+  for(let i=0;i<16;i++){const a=i/16*6.28; // 機械鬃毛：金屬葉片＋熔光尖
+   const blade=plate(0.55,4.6,1.5,Math.cos(a)*4.3,Math.sin(a)*4.3,-0.9,head,i%2?metal:brass);
+   blade.rotation.z=a+Math.PI/2;
+   const tip=cone(0.55,1.9,glow,Math.cos(a)*6.6,Math.sin(a)*6.6,-0.9,head);
+   tip.rotation.z=a-Math.PI/2;tip.castShadow=false;}
+  mechLeg(-3.9,5.6,7.6,3.9,3.5,0,1.05);mechLeg(3.9,5.6,7.6,3.9,3.5,Math.PI,1.05);
+  mechLeg(-3.9,-5.8,7.6,3.9,3.5,Math.PI,1.15);mechLeg(3.9,-5.8,7.6,3.9,3.5,0,1.15);
+  tailChain(0,9.6,-9.2,4,3.2,0.7,glow);
+ }
+ else if(id==="ice"){ // 冰晶巨鹿・機械鹿：修長機械肢＋金屬冰晶角
+  const torso=sph(5.6,stone,0,9.8,0,body);torso.scale.set(0.9,0.9,1.55);
+  plate(7.4,1.9,10.4,0,12.2,-0.4,body,stone2);
+  for(let i=0;i<5;i++){const cr=cone(0.62,2.6+(i%3),glowSoft,-2.4+i*1.2,13.9,-3.6+i*1.7,body);
+   cr.rotation.x=-0.35;cr.castShadow=false;}
+  coreAt(0,10.2,6.4,1.35);saddle(0,13.0,-2.6);
+  const neck=cyl(1.5,2.1,6.4,metal,0,12.6,7.6,body,11);neck.rotation.x=0.62;
+  const head=headBase(0,15.2,10.2);
+  const skull=sph(2.6,stone,0,0,0.6,head);skull.scale.set(0.85,0.9,1.25);
+  const muzzle=cone(1.25,3.8,stone2,0,-0.6,3.4,head);muzzle.rotation.x=Math.PI/2.1;
+  sph(0.44,glow,-1.5,0.7,2.2,head).castShadow=false;sph(0.44,glow,1.5,0.7,2.2,head).castShadow=false;
+  [-1,1].forEach(side=>{ // 分叉機械角：金屬主幹＋冰晶枝
+   const base=new THREE.Group();base.position.set(side*1.7,1.9,-0.4);head.add(base);
+   const trunk=cyl(0.34,0.55,7.6,brass,side*1.5,3.4,0,base,9);trunk.rotation.z=side*-0.42;
+   for(let i=0;i<4;i++){const br=cone(0.42,3.4-i*0.45,glowSoft,
+     side*(1.1+i*0.85),2.2+i*1.55,0.5,base);
+    br.rotation.z=side*-0.95;br.castShadow=false;}
+   const ear=cone(0.8,2.6,metal,side*2.6,0.6,-0.6,head);ear.rotation.z=side*1.15;});
+  mechLeg(-3.3,5.4,8.6,4.4,4.0,0,0.82);mechLeg(3.3,5.4,8.6,4.4,4.0,Math.PI,0.82);
+  mechLeg(-3.3,-5.6,8.6,4.4,4.0,Math.PI,0.9);mechLeg(3.3,-5.6,8.6,4.4,4.0,0,0.9);
+  tailChain(0,10.8,-8.8,3,2.6,0.6,glowSoft);
+ }
+ else{ // 雷雲水母・機械水母：分節石殼＋機械觸手鏈＋雷核
+  for(let i=0;i<3;i++){const dome=sph(8.6-i*1.7,i%2?stone2:stone,0,12.6+i*1.9,0,body);
+   dome.scale.y=0.52;
+   const band=new THREE.Mesh(new THREE.TorusGeometry(8.3-i*1.65,0.36,8,38),brass);
+   band.rotation.x=Math.PI/2;band.position.set(0,11.4+i*1.9,0);body.add(band);}
+  for(let i=0;i<12;i++){const a=i/12*6.28;
+   seam(0.3,3.6,0.3,Math.cos(a)*8.15,13.2,Math.sin(a)*8.15);
+   sph(0.5,glow,Math.cos(a)*8.5,11.4,Math.sin(a)*8.5,body).castShadow=false;}
+  coreAt(0,10.6,0,2.0);saddle(0,17.6,0);
+  const head=headBase(0,12.2,7.8);
+  plate(5.6,2.8,2.6,0,0,0.8,head,metal);
+  sph(0.55,glow,-1.9,0.4,2.2,head).castShadow=false;sph(0.55,glow,1.9,0.4,2.2,head).castShadow=false;
+  seam(3.4,0.26,0.26,0,-1.0,2.2,head);
+  for(let i=0;i<12;i++){const a=i/12*6.28; // 機械觸手：三節鏈
+   let parent=body,px=Math.cos(a)*6.8,py=11.2,pz=Math.sin(a)*6.8;
+   const chain=[];
+   for(let j=0;j<3;j++){const piv=new THREE.Group();piv.position.set(px,py,pz);parent.add(piv);
+    cyl(0.34-j*0.07,0.26-j*0.05,3.6,j%2?metal:stone2,0,-1.8,0,piv,8);
+    sph(0.48-j*0.08,brass,0,-3.6,0,piv);
+    chain.push(piv);parent=piv;px=0;py=-3.6;pz=0;}
+   sph(0.55,glow,0,-4.1,0,parent).castShadow=false;
+   A.tentacles.push({chain:chain,phase:a});}
+  [-1,1].forEach(side=>{const fin=new THREE.Group();fin.position.set(side*8.2,13.6,-1);
+   fin.userData.side=side;body.add(fin);A.fins.push(fin);
+   plate(6.4,0.5,3.4,side*3.2,0,0,fin,stone2);seam(5.4,0.18,0.28,side*3.2,0.36,1.3,fin);});
+  for(let i=0;i<5;i++){const a=i/5*6.28; // 電弧（閃爍）
+   const arc=cyl(0.09,0.09,5.2,glow,Math.cos(a)*5.4,8.6,Math.sin(a)*5.4,body,6);
+   arc.rotation.z=Math.cos(a)*0.5;arc.rotation.x=-Math.sin(a)*0.5;arc.castShadow=false;A.arcs.push(arc);}
+ }
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
  return g;}
+function animateBeast(mesh,dt,speed){const A=mesh&&mesh.userData.anim;if(!A)return;
+ A.lastSpeed=speed;
+ const sn=Math.min(1,speed/13),idle=(typeof S!=="undefined"&&S)?S.playSeconds:0;
+ A.phase+=dt*(1.1+speed*0.62);const p=A.phase;
+ A.body.position.y=Math.sin(p*2)*0.30*sn+Math.sin(idle*1.3+A.phase*0.2)*0.13;
+ A.body.rotation.x=Math.sin(p*2+0.6)*0.032*(0.35+sn);
+ A.body.rotation.z=Math.sin(p)*0.038*sn;
+ A.legs.forEach(l=>{l.hip.rotation.x=Math.sin(p+l.phase)*(0.10+0.52*sn);
+  l.knee.rotation.x=Math.max(0,Math.sin(p+l.phase-0.75))*(0.12+0.68*sn);});
+ A.wings.forEach(w=>{const side=w.userData.side||1;
+  w.rotation.z=side*(Math.sin(p*1.35)*(0.10+0.40*sn)+0.05);});
+ A.fins.forEach(f=>{const side=f.userData.side||1;
+  f.rotation.z=side*Math.sin(p*1.6)*(0.14+0.42*sn);});
+ A.tail.forEach((t,i)=>{t.rotation.y=Math.sin(p*1.25-i*0.65)*(0.13+0.20*sn);
+  t.rotation.x=Math.sin(p*1.7-i*0.5)*0.07*(0.4+sn);});
+ A.tentacles.forEach(t=>t.chain.forEach((seg,j)=>{
+  seg.rotation.x=Math.sin(p*1.5+t.phase-j*0.8)*(0.16+0.22*sn);
+  seg.rotation.z=Math.cos(p*1.3+t.phase-j*0.7)*(0.16+0.22*sn);}));
+ if(A.head){A.head.rotation.x=Math.sin(p*2+1.0)*0.07*(0.45+sn);
+  A.head.rotation.y=Math.sin(p*0.45)*0.10;}
+ if(A.core){const sc=1+Math.sin(p*3.1)*0.09;A.core.scale.set(sc,sc,sc);}
+ A.rings.forEach((r,i)=>{r.rotation.z+=dt*(0.5+sn*1.6)*(i%2?-1:1);
+  r.rotation.y+=dt*0.35*(i%2?1:-1);});
+ A.arcs.forEach((arc,i)=>{arc.visible=Math.sin(idle*9+i*2.3)>-0.25;});}
 function bossModel(id){let g;
  if(id==="wind"){g=humanoid(0xc9b878,2.6,{});sph(0.9,0xe8dcc0,0,2.6,0,g);
   for(let b=0;b<4;b++){const blade=box(0.34,3.4,0.12,0xf2ead8,0,3.4,0.55,g);blade.rotation.z=b*Math.PI/2;}
@@ -1536,10 +2043,10 @@ function dragonPetModel(form,level){const colors={"小龍":0x3a7bd8,"疾風龍":
  g.scale.setScalar(s);return g;}
 
 /* ================= 玩家與實體 ================= */
-const player={pos:new THREE.Vector3(0,0,2392),velY:0,yaw:Math.PI,mesh:null,pet:null,petPos:new THREE.Vector3(),
+const player={pos:new THREE.Vector3(0,0,3592),velY:0,yaw:Math.PI,mesh:null,pet:null,petPos:new THREE.Vector3(),
  atkCd:0,skillCds:[0,0,0,0,0],ultCd:0,buffs:{},riding:null,invuln:0,stealth:0,shield:0,reverse:0,slow:0,frozen:0,
  stamina:100,gliding:false,climbing:false,grounded:true};
-let lastGround={x:-3,y:0,z:2386,zone:"origin"}; // 掉落虛空回最近地面
+let lastGround={x:-3,y:0,z:3586,zone:"origin"}; // 掉落虛空回最近地面
 let enemies=[],allies=[],projectiles=[],particles=[],interactables=[],floaters=[],fxRings=[];
 function charDef(){return CHARACTERS[S.charId];}
 function charGender(){return (S&&S.gender==="female")?"female":"male";} // 舊存檔無性別欄位→預設男
@@ -1684,8 +2191,9 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
 }
 function atkPower(){return 14+S.level*2.2+S.attrs.str*3+S.attrs.job*1.6+S.skillStoneUsed*4+equipBonus().atk;}
 function defPower(){return S.attrs.def*2.2+equipBonus().def;}
-function moveSpeed(){if(player.riding)return 30+S.attrs.spd*0.2; // 騎乘28-32，穿越超大世界不痛苦
- let v=10+S.attrs.spd*0.35;if(player.buffs.fusion)v*=1.35;if(player.buffs.transform)v*=1.3;
+function moveSpeed(){if(player.riding)return Math.min(22,19+S.attrs.spd*0.15); // 騎乘19-22（步行約1.7-2倍，老大定調不要太快）
+ let v=11+S.attrs.spd*0.35;
+ if(S.zone==="world"&&roadDistAt(player.pos.x,player.pos.z)<8)v*=1.2; // 道路上+20%if(player.buffs.fusion)v*=1.35;if(player.buffs.transform)v*=1.3;
  if(player.buffs.darkField||isNight()&&S.charId==="elf")v*=1.18;if(player.slow>0)v*=0.55;return v;}
 function glideSpeed(){return S&&S.elements&&S.elements.wind?26:24;} // 滑翔22-26，風元素更快更穩
 function isNight(){const t=(S.playSeconds%240)/240;return t>0.55&&t<0.95;}
@@ -1693,7 +2201,7 @@ function damagePlayer(amount,src){if(player.invuln>0||player.stealth>0&&Math.ran
  if(player.shield>0){player.shield-=amount;log("暗黑護盾擋下攻擊並反傷！");if(src)damageEnemy(src,amount*0.8);return;}
  amount=Math.max(1,amount-defPower()*0.5);S.hp-=amount;burst(player.pos,0xff4455,7);
  if(S.hp<=0){S.hp=S.maxHp*0.5;log("你倒下了……在起源地下城醒來（進度保留）。");
-  teleport(0,2392,"origin");enemies.forEach(e=>{if(e.boss)e.hp=e.maxHp;});updateHUD();}}
+  teleport(0,3592,"origin");enemies.forEach(e=>{if(e.boss)e.hp=e.maxHp;});updateHUD();}}
 function healPlayer(n){S.hp=Math.min(S.maxHp,S.hp+n);updateHUD();}
 function gainExp(n){S.exp+=n;let need=60+S.level*45;
  while(S.exp>=need){S.exp-=need;S.level++;S.points+=2;S.maxHp+=14;S.hp=S.maxHp;
@@ -1874,8 +2382,8 @@ function questTextBase(){
       !bst.bossDone?"進"+best.castle+"打10道大門與"+best.boss:"去解救"+best.beast);}}
    return "<b>"+(isDemon()?"攻打五大村莊":"拯救五大村莊")+"（"+done+"/5）</b><br>自由順序前往翼風、潮汐、熔爐、雪晶、雷鳴村。"+
    (isDemon()?"進城堡控制BOSS帶神獸攻村。":"先解村莊危機（每村目標不同，不可跳過），再進城堡打10道大門與BOSS，救神獸。")+sub;}
- if(!S.chaosDone)return isDemon()?"<b>與混沌龍會合</b><br>五村已攻下，BOSS化成的元素力量加強了混沌龍。前往中央島北邊傳送門與他會合。"
-   :"<b>挑戰混沌龍</b><br>五隻神獸已得救。前往中央島北邊傳送門，迎戰AI控制的混沌龍！";
+ if(!S.chaosDone)return isDemon()?"<b>與混沌龍會合</b><br>五村已攻下，BOSS化成的元素力量加強了混沌龍。前往中央平原北邊傳送門與他會合。"
+   :"<b>挑戰混沌龍</b><br>五隻神獸已得救。前往中央平原北邊傳送門，迎戰AI控制的混沌龍！";
  return "<b>最終城堡・五道考驗</b><br>前往北方最終城堡，通過使者的五道考驗進入第二章。";}
 function updateQuest(){$("quest").innerHTML=questText();}
 /* ================= 小地圖 ================= */
@@ -1895,7 +2403,7 @@ function questTarget(){ // 目前任務目標點（小地圖金圈）
   if(!isDemon()&&!st.crisisDone)return crisisObjective(best);
   return{x:best.castlePos.x,z:best.castlePos.z,label:best.castle};}
  if(!S.chaosDone)return{x:0,z:-52,label:"混沌龍傳送門"};
- if(!S.finalDone)return{x:0,z:-1102,label:"最終城堡"};
+ if(!S.finalDone)return{x:0,z:WORLD.finalZ-30,label:"最終城堡"};
  return null;}
 function regionName(){ // mapName 依所在區域更新
  if(S.zone==="origin")return "起源地下城";
@@ -1907,10 +2415,26 @@ function regionName(){ // mapName 依所在區域更新
   if(Math.hypot(player.pos.x-v.landmarkPos.x,player.pos.z-v.landmarkPos.z)<40)return v.name+"地標";
   if(Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<WORLD.villageR+6)return v.name;}
  if(Math.hypot(player.pos.x-WORLD.finalX,player.pos.z-WORLD.finalZ)<WORLD.finalR+6)return "最終城堡";
- if(Math.hypot(player.pos.x,player.pos.z)<WORLD.centerR+6)return "中央島";
+ if(Math.hypot(player.pos.x,player.pos.z)<WORLD.centerR+6)return "中央平原";
+ for(const st of STATIONS)
+  if(Math.hypot(player.pos.x-st.x,player.pos.z-st.z)<46)return st.name;
  for(const isl of chainIslands)
   if(Math.hypot(player.pos.x-isl.x,player.pos.z-isl.z)<isl.r+6)return isl.label;
- return "洛維亞空島";}
+ const px=player.pos.x,pz=player.pos.z,rr=Math.hypot(px,pz);
+ if(Math.hypot(px-LAKE.x,pz-LAKE.z)<LAKE.r)return "潮汐大湖";
+ if(Math.hypot(px-CENTER_LAKE.x,pz-CENTER_LAKE.z)<CENTER_LAKE.r+16)return "平原翠湖";
+ if(Math.hypot(px-ICE_LAKE.x,pz-ICE_LAKE.z)<ICE_LAKE.r+16)return "冰晶湖";
+ if(Math.hypot(px-VOLCANO.x,pz-VOLCANO.z)<300)return "熔爐火山";
+ if(Math.hypot(px-SNOWPEAK.x,pz-SNOWPEAK.z)<320)return "雪晶峰";
+ if(Math.hypot(px-CASTLE_PLOT.x,pz-CASTLE_PLOT.z)<40)return "中央平原・城堡預留地";
+ {const rv=riverAt(px,pz);if(rv&&rv.d<26)return rv.name;}
+ if(terrainH(px,pz)<-1.6)return "海岸・外海";
+ if(rr<560)return "中央平原";
+ let best=null,bw=-2;
+ const secNames=["翼風高原","潮汐湖區","熔爐火山區","雪晶雪原","雷鳴荒原"];
+ _vDir.forEach((d,i)=>{const w=(px*d.ux+pz*d.uz)/(rr||1);if(w>bw){bw=w;best=i;}});
+ if(rr>1900&&best===2)return "東南海岸沙漠";
+ return secNames[best];}
 let _minimapCtx=null;
 function drawMinimap(){if(!S)return;const cv=$("minimapCanvas");if(!cv)return;
  if(!_minimapCtx)_minimapCtx=cv.getContext("2d");const ctx=_minimapCtx;if(!ctx)return;
@@ -1924,18 +2448,15 @@ function drawMinimap(){if(!S)return;const cv=$("minimapCanvas");if(!cv)return;
   toX=x=>W/2+(x-local[0])*scale;toY=z=>H/2+(z-local[1])*scale;
   ctx.fillStyle="#c9b183";ctx.beginPath();
   ctx.arc(W/2,H/2,local[2]*scale,0,6.29);ctx.fill();}
- else{const minX=-730,maxX=730,minZ=-1230,maxZ=660;
+ else{const minX=-2520,maxX=2520,minZ=-2520,maxZ=2520;
   scale=Math.min((W-14)/(maxX-minX),(H-14)/(maxZ-minZ));
   const ox=(W-(maxX-minX)*scale)/2,oy=(H-(maxZ-minZ)*scale)/2;
   toX=x=>ox+(x-minX)*scale;toY=z=>oy+(z-minZ)*scale;
-  // 浮島鏈（小點連成路線）
+  // 大陸地形底圖（與大地圖共用預渲染圖/座標變換）
+  ctx.drawImage(continentMapImage(),toX(-MAP_EXT),toY(-MAP_EXT),MAP_EXT*2*scale,MAP_EXT*2*scale);
   ctx.fillStyle="rgba(101,78,40,.55)";
   chainIslands.forEach(isl=>{ctx.beginPath();ctx.arc(toX(isl.x),toY(isl.z),2.2,0,6.29);ctx.fill();});
-  const islandDot=(x,z,r,fill)=>{ctx.fillStyle=fill;ctx.beginPath();
-   ctx.arc(toX(x),toY(z),Math.max(4,r*scale),0,6.29);ctx.fill();};
-  islandDot(0,0,WORLD.centerR,"#b5c48d");
-  islandDot(WORLD.finalX,WORLD.finalZ,WORLD.finalR,"#c9bfae");
-  VILLAGES.forEach(v=>{const p=villagePos[v.id];islandDot(p.x,p.z,WORLD.villageR,"#a9c98b");
+  VILLAGES.forEach(v=>{const p=villagePos[v.id];
    ctx.fillStyle=v.css;ctx.beginPath();
    ctx.arc(toX(p.x),toY(p.z),7,0,6.29);ctx.fill();
    ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.stroke();
@@ -1951,8 +2472,8 @@ function drawMinimap(){if(!S)return;const cv=$("minimapCanvas");if(!cv)return;
    const x=toX(w.x),y=toY(w.z);ctx.fillStyle="#ffd700";ctx.beginPath();
    ctx.moveTo(x,y-4.5);ctx.lineTo(x+4.5,y);ctx.lineTo(x,y+4.5);ctx.lineTo(x-4.5,y);
    ctx.closePath();ctx.fill();});
-  ctx.fillStyle="#ffd97a";ctx.fillRect(toX(0)-6,toY(-1128)-6,12,12);
-  ctx.strokeStyle="#7a5a10";ctx.lineWidth=1.5;ctx.strokeRect(toX(0)-6,toY(-1128)-6,12,12);
+  ctx.fillStyle="#ffd97a";ctx.fillRect(toX(0)-6,toY(WORLD.finalZ-56)-6,12,12);
+  ctx.strokeStyle="#7a5a10";ctx.lineWidth=1.5;ctx.strokeRect(toX(0)-6,toY(WORLD.finalZ-56)-6,12,12);
   if(S.castle&&S.castle.done){ctx.fillStyle="#ffe9a8";
    ctx.fillRect(toX(S.castle.x)-4,toY(S.castle.z)-4,8,8);}}
  ctx.fillStyle="#ff4455";
@@ -1995,17 +2516,17 @@ function setupWorldNPCs(){
  addInteract(ORIGIN.x+18,ORIGIN.z-30,4.5,"搭升降梯到地面",()=>{
    if(S.tutorial<2){dialogue("升降梯","長老交代的事還沒做完，先別上去。");return;}
    if(S.tutorial===2)S.tutorial=3;
-   teleport(0,28,"world");dialogue("崩壞的洛維亞","升降梯升出地面——超大的空島世界：五大村莊在600距離外，浮島鏈連著每一座島，遠處的光柱是各村地標。站上上升氣流被吹起，按住跳躍滑翔！");
+   teleport(0,28,"world");dialogue("洛維亞大陸","升降梯升出地面——超級大的連續陸地：五大村莊在1600距離外，放射道路與環道連著各村與驛站，遠處的光柱是各村地標。沿路走最快，站上上升氣流也能滑翔抄捷徑！");
    updateQuest();});
  addInteract(0,38,5,"返回起源地下城（升降梯）",()=>teleport(ORIGIN.x+18,ORIGIN.z-24,"origin"));
  // 中央傳送門（混沌龍）
  const portal=new THREE.Mesh(new THREE.TorusGeometry(5,0.55,10,32),EMAT(0x8a2be2,1));
  portal.position.set(0,5.4,-52);scene.add(portal);
  addInteract(0,-52,7,"進入混沌龍領域",enterChaos);
- // 光之使者特殊任務：中央島光之祭壇
+ // 光之使者特殊任務：中央平原光之祭壇
  cyl(2.6,3.2,1,0xe8e2c9,30,0.5,-30);sph(1,EMAT(0xfff2b0,1.5),30,3.2,-30).castShadow=false;
  addInteract(30,-30,5,"光之祭壇（特殊任務）",lightShrine);
- // 建築NPC（中央島）
+ // 建築NPC（中央平原）
  npcAt(-30,-18,0xc98a4a,{});
  addInteract(-30,-18,4.5,"建築師傅（蓋城堡）",()=>openCastleMenu());
  // 各村NPC
@@ -2038,8 +2559,16 @@ function setupWorldNPCs(){
    ()=>startCrisis(v),
    ()=>{const st=villageState(v.id);return !st.crisisDone&&!isDemon();});
  });
+ // 驛站：商人＋休息回血（傳送祭壇解鎖走WARPS proximity）
+ STATIONS.forEach(st=>{
+  npcAt(st.x+3,st.z+3,0xc9a86a,{});
+  addInteract(st.x+3,st.z+3,4.5,st.name+"商人",()=>openShop(st.name+"商人"));
+  addInteract(st.x,st.z,5.5,"在"+st.name+"休息（回滿HP，10金幣）",()=>{
+   if(S.hp>=S.maxHp){log("體力充沛，不用休息。");return;}
+   if(S.gold>=10){S.gold-=10;S.hp=S.maxHp;log("在"+st.name+"休息完畢，HP回滿。");updateHUD();saveGame(true);}
+   else log("金幣不足10。");});});
  // 最終城堡入口
- addInteract(0,-1102,8,"進入最終城堡（使者五道考驗）",enterFinalCastle);
+ addInteract(0,WORLD.finalZ-30,8,"進入最終城堡（使者五道考驗）",enterFinalCastle);
  setupExplorationInteractables();
  // 野外特殊寶箱（10%機率，45秒檢查一次）
  setInterval(()=>{if(!S||document.hidden)return;
@@ -2122,6 +2651,12 @@ function setupExplorationInteractables(){
      if(S.trials[t.id])log("這個試煉已完成。");else completeTrial(t);},null,t.chestY,2.5);});
  CHESTS.forEach(c=>addInteract(c.x,c.z,4,
   ()=>S&&S.chests[c.id]?c.label+"（已開啟）":"開啟"+c.label,()=>openFixedChest(c),null,c.y,4));
+ EXPLORE_SITES.filter(es=>es.kind==="lookout").forEach(es=>
+  addInteract(es.x,es.z,6,"登"+es.label+"眺望（開地圖霧區）",()=>{
+   if(!S.explored)S.explored={};
+   for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++)
+    S.explored["c"+(Math.round(es.x/160)+gx)+","+(Math.round(es.z/160)+gz)]=true;
+   log("🔭 從"+es.label+"眺望大地，周邊地圖霧區散開了！");saveGame(true);},null,es.y,12));
  WARPS.forEach(w=>addInteract(w.x,w.z,5,
   ()=>warpUnlocked(w)?"傳送祭壇・"+w.name+"（開啟地圖傳送）":"傳送祭壇・"+w.name+"（未解鎖："+w.cond+"）",
   ()=>openMapMenu(),null,0));}
@@ -2140,7 +2675,7 @@ function updateCamps(){if(!S||S.zone!=="world")return;
   if(!c.spawned&&d<58){c.spawned=true;
    for(let i=0;i<3;i++){const a=i/3*6.28;
     spawnEnemy(c.x+Math.cos(a)*6,c.z+Math.sin(a)*6,
-     {name:"浮島魔物",color:0x7a4a5e,y:c.y,kind:"camp",horns:i===0});}
+     {name:"野外魔物",color:0x7a4a5e,y:c.y,kind:"camp",horns:i===0});}
    log(c.label+"的魔物出現了！");}
   else if(c.spawned&&d>240&&
    !enemies.some(e=>e.kind==="camp"&&Math.hypot(e.pos.x-c.x,e.pos.z-c.z)<45))
@@ -2152,11 +2687,13 @@ function clearArenaEnemies(kinds){ // 進競技場前清舊敵人，避免死亡
    if(chaosBoss===e)chaosBoss=null;removed++;return false;}return true;});
  if(!currentBoss)document.getElementById("bossBar").classList.add("hidden");
  return removed;}
-function teleport(x,z,zone){player.pos.set(x,0,z);player.velY=0;S.zone=zone;
+function teleport(x,z,zone){const gy=groundYAt(x,z,1e9);
+ player.pos.set(x,gy===null?0:gy,z);player.velY=0;S.zone=zone;
+ if(zone==="world")updateTerrainChunks(x,z);
  player.riding=null;player.ridingId=null;player.gliding=false;player.climbing=false;
  if(typeof beastRuntime!=="undefined")VILLAGES.forEach(v=>{
   if(beastRT(v.id).mode==="riding")beastRT(v.id).mode="follow";});
- lastGround={x:x,y:0,z:z,zone:zone};
+ lastGround={x:x,y:player.pos.y,z:z,zone:zone};
  enemies=enemies.filter(e=>{if(e.kind==="trial"||e.kind==="chaos")return true;scene.remove(e.mesh);return false;});
  if(currentBoss&&currentBoss.kind!=="trial"&&currentBoss.kind!=="chaos"){currentBoss=null;
   document.getElementById("bossBar").classList.add("hidden");}
@@ -2167,7 +2704,7 @@ function originElderTalk(){
  else if(S.tutorial===1){if(ensureTutorialMonsters())
    dialogue("起源長老","礦坑的魔物又聚回來了——去打倒剩下的"+(3-(S.tutorialKills||0))+"隻，小心點。");
   else dialogue("起源長老","礦坑的魔物還沒清完，小心點。");}
- else if(S.tutorial===2){dialogue("起源長老","做得好。昨夜地震，裂縫擴大——洛維亞正在崩壞，五大村莊和神獸都出事了。");
+ else if(S.tutorial===2){dialogue("起源長老","做得好。昨夜地震，大地重聚的餘波未平——混沌力量侵蝕五區，五大村莊和神獸都出事了。");
   dialogue("起源長老","搭東邊的升降梯到地面吧。記住：對NPC的態度會默默改變世界，善惡不顯示數字，要自己感受。",
    [["出發！",()=>{log("去搭升降梯（東邊）。");}]]);}
  else dialogue("起源長老","五曜蒼穹之誓——願五隻神獸與你同行。");}
@@ -2545,7 +3082,7 @@ function chaosAI(e,dt){ // AI控制出招：看距離與血量自己決定
  if(skill==="breath"){log("混沌龍：混沌吐息！");for(let i=-2;i<=2;i++){const d=dir.clone();
    d.applyAxisAngle(new THREE.Vector3(0,1,0),i*0.13);
    shoot(e.pos,d,0x8a2be2,e.dmg*1.1,{friendly:false,speed:24,r:0.7});}e.skillCd=5;}
- if(skill==="islandDrop"){log("混沌龍：空島墜落！");for(let i=0;i<6;i++){
+ if(skill==="islandDrop"){log("混沌龍：隕石墜落！");for(let i=0;i<6;i++){
    const x=player.pos.x+(Math.random()-0.5)*26,z=player.pos.z+(Math.random()-0.5)*26;
    const rock=box(3,3,3,0x6b5a7a,x,26,z);floaters.push({mesh:rock,vy:-26,dmg:e.dmg*1.2,x:x,z:z});}e.skillCd=8;}
  if(skill==="elements"){log("混沌龍：五元素亂流！");const cols=[0x9fe8d8,0x3f8fe8,0xe85a2d,0xbfe6ff,0xb48cff];
@@ -2893,7 +3430,7 @@ function finishAbyss(){abyssFall=null;player.cutscene=false;
  dialogue("第二章入口","你落在深淵底的平台上——底下不是死亡，而是第二章卡爾薩的入口！跳下去才是通過。使者的聲音從上方傳來：「勇氣考驗，通過。」");
  log("🎉 第一章《五曜蒼穹之誓》完成！第二章卡爾薩敬請期待。");
  burst(player.pos,0xffe97a,60);updateQuest();saveGame(true);
- setTimeout(()=>{if(S&&S.finalDone)teleport(0,-1094,"world");},3500);}
+ setTimeout(()=>{if(S&&S.finalDone)teleport(0,WORLD.finalZ-22,"world");},3500);}
 /* ================= 戰鬥與招式 ================= */
 function facingDir(){return new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));}
 function aoeDamage(radius,mul,opts){opts=opts||{};let hit=0;
@@ -3182,7 +3719,7 @@ function openMapMenu(){
  let html="<h2>洛維亞大地圖</h2>"+
   "<canvas id='bigMap' width='560' height='560' style='width:100%;max-width:560px;background:#16263f;border:2px solid #ffd97a;border-radius:12px'></canvas>"+
   "<p class='small'>金菱形＝已解鎖傳送點（點地圖或下方按鈕前往）；灰點＝未解鎖，先親自抵達/達成條件。"+
-  "元素試煉 "+trialDone+"/46・固定寶箱 "+chestDone+"/"+CHESTS.length+"。浮島鏈靠上升氣流＋滑翔（空中按住跳躍）移動。</p><table>";
+  "元素試煉 "+trialDone+"/46・固定寶箱 "+chestDone+"/"+CHESTS.length+"。沿道路走、驛站傳送，河流湖泊可游泳；上升氣流＋滑翔（空中按住跳躍）可抄捷徑。</p><table>";
  html+=VILLAGES.map(v=>{const st=villageState(v.id);
   return "<tr><td style='color:"+v.css+"'>"+v.element+"・"+v.name+"</td><td>"+
    (isDemon()?(st.attacked?"已攻下":"未攻打"):(st.beastDone?"已拯救・"+v.beast+"自由":(st.bossDone?"BOSS已倒，待救神獸":(st.crisisDone?"危機解除，待打城堡":"危機中"))))+
@@ -3198,7 +3735,7 @@ function openMapMenu(){
  const cv=$("bigMap");
  if(cv)cv.onclick=ev=>{const r=cv.getBoundingClientRect();
   const px=(ev.clientX-r.left)/r.width*cv.width,py=(ev.clientY-r.top)/r.height*cv.height;
-  const minX=-730,maxX=730,minZ=-1230,maxZ=660;
+  const minX=-2520,maxX=2520,minZ=-2520,maxZ=2520;
   const scale=Math.min((cv.width-20)/(maxX-minX),(cv.height-20)/(maxZ-minZ));
   const ox=(cv.width-(maxX-minX)*scale)/2,oy=(cv.height-(maxZ-minZ)*scale)/2;
   const wx=minX+(px-ox)/scale,wz=minZ+(py-oy)/scale;
@@ -3207,59 +3744,80 @@ function openMapMenu(){
   if(best)travelTo(best.id);else log("點已解鎖的金色傳送點前往。");};}
 
 /* ================= 地圖（曠野之息風：羊皮紙/等高線/霧區/不重疊標記） ================= */
-const MAP_REGIONS=()=>[{id:"center",x:0,z:0,r:190,name:"中央島"},
- {id:"final",x:WORLD.finalX,z:WORLD.finalZ,r:190,name:"最終城堡"}]
- .concat(VILLAGES.map(v=>({id:v.id,x:villagePos[v.id].x,z:villagePos[v.id].z,r:250,name:v.name})));
+const MAP_REGIONS=()=>[{id:"center",x:0,z:0,r:340,name:"中央平原"},
+ {id:"final",x:WORLD.finalX,z:WORLD.finalZ,r:260,name:"最終城堡"}]
+ .concat(VILLAGES.map(v=>({id:v.id,x:villagePos[v.id].x,z:villagePos[v.id].z,r:360,name:v.name})));
 function markExplored(){if(!S||S.zone!=="world")return;
  if(!S.explored||typeof S.explored!=="object")S.explored={};
  MAP_REGIONS().forEach(rg=>{if(Math.hypot(player.pos.x-rg.x,player.pos.z-rg.z)<rg.r)S.explored[rg.id]=true;});
- const gx=Math.round(player.pos.x/120),gz=Math.round(player.pos.z/120);
+ const gx=Math.round(player.pos.x/160),gz=Math.round(player.pos.z/160);
  S.explored["c"+gx+","+gz]=true;}
 function mapExploredAt(x,z){if(!S)return false;const ex=S.explored||{};
  if(MAP_REGIONS().some(rg=>ex[rg.id]&&Math.hypot(x-rg.x,z-rg.z)<rg.r+40))return true;
  if(Math.hypot(x-player.pos.x,z-player.pos.z)<230)return true;
- return !!ex["c"+Math.round(x/120)+","+Math.round(z/120)];}
+ return !!ex["c"+Math.round(x/160)+","+Math.round(z/160)];}
 function mapSeed(x,z){let h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h);}
 /* 羊皮紙底＋地形色塊＋等高線。toX/toY 世界→畫布；u=每世界單位像素 */
+/* 大陸地形圖預渲染：分區色（terrainColor共用）＋等高線（高度帶邊緣）＋海岸線，一次算好快取 */
+let _continentMapImg=null;
+const MAP_EXT=2620;
+function continentMapImage(){
+ if(_continentMapImg)return _continentMapImg;
+ const N=720,cv=document.createElement("canvas");cv.width=N;cv.height=N;
+ const ctx=cv.getContext("2d"),img=ctx.createImageData(N,N),data=img.data;
+ const hs=new Float32Array(N*N),c=[0,0,0];
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const x=-MAP_EXT+(i+0.5)/N*MAP_EXT*2,z=-MAP_EXT+(j+0.5)/N*MAP_EXT*2;
+  const h=terrainH(x,z);hs[j*N+i]=h;terrainColor(x,z,h,c);
+  let r,g,b;
+  if(h<-2){const t=Math.min(1,(-h-2)/8); // 外海：羊皮紙藍，越深越濃
+   r=126-46*t;g=164-52*t;b=178-44*t;}
+  else{ // 陸地：地形色混羊皮紙（gamma還原後混）
+   r=Math.pow(c[0],1/2.2)*255;g=Math.pow(c[1],1/2.2)*255;b=Math.pow(c[2],1/2.2)*255;
+   r=r*0.72+216*0.28;g=g*0.72+196*0.28;b=b*0.72+154*0.28;
+   const shade=Math.max(0.82,Math.min(1.12,1+h*0.004));r*=shade;g*=shade;b*=shade;}
+  const o=(j*N+i)*4;data[o]=r;data[o+1]=g;data[o+2]=b;data[o+3]=255;}
+ for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){ // 等高線/海岸線：高度帶或海陸交界描深
+  const h=hs[j*N+i],o=(j*N+i)*4;
+  const coast=(h<-2)!==(hs[j*N+i+1]<-2)||(h<-2)!==(hs[(j+1)*N+i]<-2);
+  const contour=h>=-2&&(Math.floor(h/11)!==Math.floor(hs[j*N+i+1]/11)||
+   Math.floor(h/11)!==Math.floor(hs[(j+1)*N+i]/11));
+  if(coast){data[o]=74;data[o+1]=58;data[o+2]=34;}
+  else if(contour){data[o]*=0.72;data[o+1]*=0.70;data[o+2]*=0.66;}}
+ ctx.putImageData(img,0,0);
+ _continentMapImg=cv;return cv;}
 function drawMapTerrain(ctx,W,H,toX,toY,u){
  const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,Math.max(W,H)*0.72);
  g.addColorStop(0,"#e6d3a3");g.addColorStop(0.65,"#d8c49a");g.addColorStop(1,"#bfa678");
  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // 大陸地形（分區色/等高線/海岸線，不畫島blob）
+ const img=continentMapImage();
+ ctx.imageSmoothingEnabled=true;
+ ctx.drawImage(img,toX(-MAP_EXT),toY(-MAP_EXT),MAP_EXT*2*u,MAP_EXT*2*u);
+ // 河流/湖泊藍帶
+ ctx.strokeStyle="rgba(52,110,168,.85)";ctx.lineCap="round";ctx.lineJoin="round";
+ for(const rv of RIVERS){if(rv.dry)continue;
+  ctx.lineWidth=Math.max(1.6,13*u);ctx.beginPath();
+  rv.pts.forEach((pt,i)=>{const px=toX(pt[0]),py=toY(pt[1]);
+   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.stroke();}
+ const lakeDot=(x,z,r,fill)=>{ctx.fillStyle=fill;ctx.beginPath();
+  ctx.arc(toX(x),toY(z),Math.max(2,r*u),0,6.29);ctx.fill();
+  ctx.strokeStyle="rgba(52,110,168,.7)";ctx.lineWidth=1.2;ctx.stroke();};
+ lakeDot(LAKE.x,LAKE.z,LAKE.r*0.92,"rgba(84,150,205,.75)");
+ lakeDot(CENTER_LAKE.x,CENTER_LAKE.z,CENTER_LAKE.r*0.94,"rgba(84,150,205,.75)");
+ lakeDot(ICE_LAKE.x,ICE_LAKE.z,ICE_LAKE.r*0.96,"rgba(205,238,255,.9)");
+ lakeDot(VOLCANO.x,VOLCANO.z,88,"rgba(232,90,30,.85)"); // 火山口熔岩湖
+ // 道路網：放射道＋環道＋最終山道
+ ctx.strokeStyle="rgba(146,110,62,.9)";ctx.lineWidth=Math.max(1.4,9*u);
+ _vDir.forEach(d=>{ctx.beginPath();ctx.moveTo(toX(d.ux*90),toY(d.uz*90));
+  ctx.lineTo(toX(d.x-d.ux*70),toY(d.z-d.uz*70));ctx.stroke();});
+ ctx.beginPath();ctx.arc(toX(0),toY(0),1380*u,0,6.29);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(toX(0),toY(-1600));ctx.lineTo(toX(0),toY(-2080));ctx.stroke();
  // 紙紋斑點（確定性，不閃爍）
- ctx.fillStyle="rgba(122,90,42,.16)";
+ ctx.fillStyle="rgba(122,90,42,.14)";
  for(let i=0;i<260;i++){const px=mapSeed(i,7)*W,py=mapSeed(3,i)*H;
   ctx.fillRect(px,py,2.2,1.4);}
- // 經緯淡格
- ctx.strokeStyle="rgba(122,90,42,.18)";ctx.lineWidth=1;
- for(let gx=-800;gx<=800;gx+=100){ctx.beginPath();ctx.moveTo(toX(gx),0);ctx.lineTo(toX(gx),H);ctx.stroke();}
- for(let gz=-1300;gz<=700;gz+=100){ctx.beginPath();ctx.moveTo(0,toY(gz));ctx.lineTo(W,toY(gz));ctx.stroke();}
- const blob=(x,z,r,seed)=>{ctx.beginPath();
-  for(let i=0;i<=28;i++){const a=i/28*Math.PI*2;
-   const rr=r*(0.88+mapSeed(seed+i*3,seed)*0.24);
-   const px=toX(x+Math.cos(a)*rr),py=toY(z+Math.sin(a)*rr);
-   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
-  ctx.closePath();};
- const island=(x,z,r,fill,seed)=>{
-  // 淺灘外圈＋本體＋等高線三圈
-  blob(x,z,r*1.14,seed);ctx.fillStyle="rgba(168,196,170,.75)";ctx.fill();
-  blob(x,z,r,seed);ctx.fillStyle=fill;ctx.fill();
-  ctx.strokeStyle="rgba(90,69,38,.85)";ctx.lineWidth=Math.max(1.4,2.2*u*8);ctx.stroke();
-  [0.72,0.48,0.26].forEach((f,i)=>{blob(x,z,r*f,seed+i*11);
-   ctx.strokeStyle="rgba(101,78,40,"+(0.22+i*0.07)+")";
-   ctx.lineWidth=Math.max(1,1.4*u*8);ctx.stroke();});};
- // 浮島鏈路線（虛線）＋小島
- ctx.strokeStyle="rgba(101,78,40,.45)";ctx.lineWidth=Math.max(1,2*u*8);
- ctx.setLineDash([7,6]);ctx.beginPath();
- chainIslands.forEach((isl,i)=>{const px=toX(isl.x),py=toY(isl.z);
-  if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
- ctx.stroke();ctx.setLineDash([]);
- chainIslands.forEach((isl,i)=>island(isl.x,isl.z,Math.max(isl.r,15),"#b9c48d",i*7+1));
- const elemFill={wind:"#a9c98b",water:"#8fb8a4",fire:"#c2a184",ice:"#d9e4e2",thunder:"#b3b49b"};
- VILLAGES.forEach((v,i)=>{const p=villagePos[v.id];
-  island(p.x,p.z,WORLD.villageR,elemFill[v.id]||"#a9c98b",100+i*13);});
- island(0,0,WORLD.centerR,"#b5c48d",55);
- island(WORLD.finalX,WORLD.finalZ,WORLD.finalR,"#c9bfae",77);
- // 未探索霧區：深色雲霧蓋住，探索過的區域挖洞透出地形
+ // 未探索霧區：深色雲霧蓋住，探索過的區域挖洞透出地形（格網160）
  const fog=document.createElement("canvas");fog.width=W;fog.height=H;
  const f=fog.getContext("2d");
  f.fillStyle="rgba(43,48,64,.80)";f.fillRect(0,0,W,H);
@@ -3271,11 +3829,10 @@ function drawMapTerrain(ctx,W,H,toX,toY,u){
  const ex=(S&&S.explored)||{};
  MAP_REGIONS().forEach(rg=>{if(ex[rg.id])hole(rg.x,rg.z,rg.r+50);});
  Object.keys(ex).forEach(k=>{if(!/^c-?\d+,-?\d+$/.test(k))return;
-  const parts=k.slice(1).split(",");hole(+parts[0]*120,+parts[1]*120,190);});
- WARPS.forEach(w=>{if(warpUnlocked(w))hole(w.x,w.z,150);});
- if(player&&player.pos)hole(player.pos.x,player.pos.z,240);
+  const parts=k.slice(1).split(",");hole(+parts[0]*160,+parts[1]*160,240);});
+ WARPS.forEach(w=>{if(warpUnlocked(w))hole(w.x,w.z,170);});
+ if(player&&player.pos)hole(player.pos.x,player.pos.z,260);
  f.globalCompositeOperation="source-over";
- // 霧緣雲朵感
  f.fillStyle="rgba(235,228,210,.055)";
  for(let i=0;i<46;i++){const px=mapSeed(i,21)*W,py=mapSeed(17,i)*H;
   f.beginPath();f.arc(px,py,10+mapSeed(i,i)*22,0,6.29);f.fill();}
@@ -3344,7 +3901,7 @@ function drawMapPlayerArrow(ctx,px,py,dpr){
  ctx.shadowBlur=0;ctx.fillStyle="#ffd23f";
  ctx.beginPath();ctx.arc(px,py,3.4*dpr,0,6.29);ctx.fill();ctx.restore();}
 function drawBigMap(){const cv=$("bigMap");if(!cv)return;const ctx=cv.getContext("2d");if(!ctx)return;
- const W=cv.width,H=cv.height,minX=-730,maxX=730,minZ=-1230,maxZ=660;
+ const W=cv.width,H=cv.height,minX=-2520,maxX=2520,minZ=-2520,maxZ=2520;
  const scale=Math.min((W-20)/(maxX-minX),(H-20)/(maxZ-minZ));
  const ox=(W-(maxX-minX)*scale)/2,oy=(H-(maxZ-minZ)*scale)/2;
  const toX=x=>ox+(x-minX)*scale,toY=z=>oy+(z-minZ)*scale;
@@ -3362,7 +3919,7 @@ function drawBigMap(){const cv=$("bigMap");if(!cv)return;const ctx=cv.getContext
 /* ================= 全屏大地圖（曠野之息式：縮放/拖曳/標記） ================= */
 let mapView={cx:0,cz:-285,scale:0.32},mapMarkers=[];
 function mapWorldMarkers(){const ms=[];
- ms.push({kind:"center",prio:9,x:0,z:0,icon:"中",color:"#ffe9a8",name:"中央島",desc:"洛維亞中心，升降梯與混沌龍傳送門在此。"});
+ ms.push({kind:"center",prio:9,x:0,z:0,icon:"中",color:"#ffe9a8",name:"中央平原",desc:"洛維亞大地中心，升降梯、混沌龍傳送門與城堡預留地在此。"});
  ms.push({kind:"castle",prio:9,x:WORLD.finalX,z:WORLD.finalZ,icon:"♜",color:"#dfe7ff",name:"最終城堡",desc:"第二章使者的城堡，通過五道考驗進入卡爾薩。"});
  VILLAGES.forEach(v=>{const p=villagePos[v.id],st=villageState(v.id);
   ms.push({kind:"village",prio:10,x:p.x,z:p.z,icon:v.element,color:v.css,name:v.name,
@@ -3371,6 +3928,9 @@ function mapWorldMarkers(){const ms=[];
    desc:"10道大門後迎戰"+v.boss+"。招式："+v.bossSkills.join("、")});
   ms.push({kind:"beast",prio:5,x:v.beastPos.x,z:v.beastPos.z,icon:"✦",color:v.css,name:v.beast,
    desc:v.beastDesc});});
+ EXPLORE_SITES.forEach(es=>ms.push({kind:"site",prio:3,x:es.x,z:es.z,
+  icon:es.kind==="lookout"?"▲":"◆",color:"#8a6a3a",name:es.label,
+  desc:es.kind==="lookout"?"登塔眺望可散開周邊地圖霧區，塔下有寶箱。":"遺跡寶箱在此，守護魔物可能出沒。"}));
  WARPS.forEach(w=>{const un=warpUnlocked(w);
   ms.push({kind:"warp",prio:un?7:3,x:w.x,z:w.z,icon:"◆",color:un?"#ffd700":"#9aa3b5",name:w.name,warp:w.id,
    desc:un?"已解鎖傳送點，可直接前往。":"未解鎖："+w.cond});});
@@ -3476,6 +4036,9 @@ function openCastleMenu(){let html="<h2>玩家城堡</h2>";
  }
  openMenu(html);}
 function buildCastle(name,days){if(S.materials<30||S.gold<500){log("需要材料30＋金幣500給NPC。");return;}
+ if(S.zone!=="world"||waterLevelAt(player.pos.x+14,player.pos.z)||
+    Math.abs(terrainH(player.pos.x+14,player.pos.z))>7){
+  log("這裡地形不適合蓋城堡（水中/陡坡/室內）。中央平原東南有城堡預留地，或找平坦大地再蓋。");return;}
  S.materials-=30;S.gold-=500;S.blueprints[name]--;
  S.castle={name:name,x:player.pos.x+14,z:player.pos.z,finishDay:S.gameDay+days,done:false,treasure:0};
  log("建築NPC開始蓋《"+name+"》，需要"+days+"遊戲天（1天約2分鐘）。");
@@ -3620,8 +4183,8 @@ function showCharSelect(changing){$("titleScreen").classList.add("hidden");
    S.charId=S.evil>S.good?"lightEvil":"lightGood";buildPlayerModel();buildSkillBar();
    updateHUD();$("charScreen").classList.add("hidden");saveGame(true);},"切換光之使者");
   grid.appendChild(card);}}
-function startGame(charId,gender){S=defaultState(charId,gender);pendingPosReset=false;player.pos.set(-3,0,2386);player.yaw=2.75;
- lastGround={x:-3,y:0,z:2386,zone:"origin"};
+function startGame(charId,gender){S=defaultState(charId,gender);pendingPosReset=false;pendingContinentReset=false;player.pos.set(-3,0,3586);player.yaw=2.75;
+ lastGround={x:-3,y:0,z:3586,zone:"origin"};
  enterWorld();dialogue("起源地下城","你在地下城醒來。中央是發光水晶，起源長老在水晶旁等你。");
  saveGame(true);}
 function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").classList.add("hidden");
@@ -3636,7 +4199,7 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
  if(S.zone==="castle"||S.zone==="chaos"||S.zone==="trial"){
   // 在競技場存檔重讀：場上敵人不存檔，送回對應入口（門進度等已保存，重進續打）
   if(S.zone==="chaos"){player.pos.set(0,0,-40);S.zone="world";}
-  else if(S.zone==="trial"){player.pos.set(0,0,-1094);S.zone="world";}
+  else if(S.zone==="trial"){player.pos.set(0,0,WORLD.finalZ-22);S.zone="world";}
   else{const v=VILLAGES.find(x=>{const st=villageState(x.id);
      return (st.gates||0)>0&&!st.bossDone&&!st.attacked;})||
      VILLAGES.find(x=>!villageState(x.id).bossDone);
@@ -3644,11 +4207,24 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
    else player.pos.set(0,0,28);
    S.zone="world";}
   log("已回到競技場入口，進度保留，重新進入即可續打。");}
+ /* v6大地重聚遷移：world舊座標作廢→最近已解鎖傳送祭壇（無則中央平原），進度保留、不扣血 */
+ if(pendingContinentReset&&S.tutorial>=3){
+  let best=null,bd=1e18;
+  WARPS.forEach(w=>{if(!warpUnlocked(w))return;
+   const d=Math.hypot(w.x-player.pos.x,w.z-player.pos.z);if(d<bd){bd=d;best=w;}});
+  if(best){player.pos.set(best.x,0,best.z+5);}
+  else player.pos.set(0,0,28);
+  S.zone="world";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
+  player.pos.y=groundYAt(player.pos.x,player.pos.z,1e9)||0;
+  S.pos=[player.pos.x,player.pos.y,player.pos.z];
+  log("🌍 大地重聚：混沌龍之亂後，洛維亞浮島化作連續大陸——五村在原方向更遠處，道路、驛站、河流湖泊都連起來了。進度完整保留，已送到最近的傳送祭壇，不扣血。"+
+   (S.castle?"你的城堡已搬到中央平原預留地（中央城鎮東南）。":""));
+  pendingContinentReset=false;pendingPosReset=false;}
  /* 存檔座標安全檢查：舊版存檔或座標不在安全地面（虛空/地下/異常高度）→重置起源地下城安全出生點，不扣血、進度保留 */
  {const gySafe=groundYAt(player.pos.x,player.pos.z,player.pos.y);
   if(pendingPosReset||gySafe===null||player.pos.y<gySafe-2||player.pos.y>gySafe+60){
-   player.pos.set(-3,0,2386);S.zone="origin";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
-   S.pos=[-3,0,2386];player.yaw=2.75;
+   player.pos.set(-3,0,3586);S.zone="origin";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
+   S.pos=[-3,0,3586];player.yaw=2.75;
    log("存檔位置與新世界不相容，已回到起源地下城安全出生點（進度保留、不扣血）。");}
   else if(player.pos.y<gySafe)player.pos.y=gySafe;
   pendingPosReset=false;}
@@ -3985,7 +4561,7 @@ const trialProps={};
  addInteract(TRIAL.x,TRIAL.z+42,5,"離開考驗區（回最終城堡前）",()=>{
   trialStage=0;clearArenaEnemies(["trial","shadowMinion"]);clearMaze();
   allies=allies.filter(a=>{if(a.trial){scene.remove(a.mesh);return false;}return true;});
-  teleport(0,-1094,"world");log("離開考驗區，重新進入要重打五道考驗。");},
+  teleport(0,WORLD.finalZ-22,"world");log("離開考驗區，重新進入要重打五道考驗。");},
   ()=>S&&S.zone==="trial");
  addInteract(CHAOS_ARENA.x,CHAOS_ARENA.z+46,6,"離開混沌領域",()=>{
   clearArenaEnemies(["chaos","clone","minion"]);chaosBoss=null;
@@ -4008,7 +4584,7 @@ function syncTrialProps(){
 
 /* ---- 神獸呼喚／騎乘跟隨／元素力量 ---- */
 const beastRuntime={};
-const BEAST_RIDE_Y={wind:8.5,water:10.5,fire:9,ice:11,thunder:13};
+const BEAST_RIDE_Y={wind:9.9,water:12.6,fire:13.1,ice:13.9,thunder:18.5}; // 機械神獸鞍座高度
 function beastRT(id){if(!beastRuntime[id])beastRuntime[id]={mode:"home",ally:null,skillCd:0};
  return beastRuntime[id];}
 function rescuedBeasts(){return VILLAGES.filter(v=>villageState(v.id).beastDone);}
@@ -4028,8 +4604,8 @@ function summonBeast(v,mode){const rt=beastRT(v.id),mesh=beastMeshes[v.id];
   allies.push(rt.ally);}
  rt.mode=mode||"follow";
  if(mode==="riding"){player.riding=v.beast;player.ridingId=v.id;
-  log("騎上"+v.beast+"！移動大幅加速"+
-   (v.id==="wind"||v.id==="thunder"?"，空白上升、Shift下降，可飛越空島":
+  log("騎上"+v.beast+"！穩穩前進（約步行兩倍速）"+
+   (v.id==="wind"||v.id==="thunder"?"，空白上升、Shift下降，可飛越大陸":
     v.id==="water"?"，可在水面移動":"")+"。G鍵選單可下來。");}
  else log(v.beast+"來到你身邊，跟隨幫忙戰鬥！（G鍵呼喚/騎乘選單）");
  burst(player.pos,v.color,30);updateHUD();}
@@ -4245,7 +4821,7 @@ const chaosOrbs=[];
 function spawnChaosOrb(v){const p=villagePos[v.id];
  const mesh=sph(1.6,EMAT(v.color,1.6),p.x,6,p.z);mesh.castShadow=false;
  chaosOrbs.push({mesh:mesh,t:0,village:v});
- log(v.element+"元素力量化成光球，飛向中央島的混沌傳送門……");}
+ log(v.element+"元素力量化成光球，飛向中央平原的混沌傳送門……");}
 function chaosBuffOrbs(boss){if(!boss||!S.chaosBuff)return;
  boss.buffOrbs=[];
  VILLAGES.slice(0,S.chaosBuff).forEach((v,i)=>{
@@ -4340,13 +4916,15 @@ function crisisTick(dt){VILLAGES.forEach(v=>{const st=villageState(v.id);
 function beastTick(dt){VILLAGES.forEach(v=>{const rt=beastRT(v.id),mesh=beastMeshes[v.id];
   if(!mesh)return;
   if(rt.mode==="home"){mesh.position.y=(v.id==="wind"||v.id==="thunder"?6:0)+
-    Math.sin(S.playSeconds*0.8+VILLAGES.indexOf(v))*0.7;return;}
+    Math.sin(S.playSeconds*0.8+VILLAGES.indexOf(v))*0.7;
+   animateBeast(mesh,dt,0);return;}
   if(player.ridingId===v.id&&rt.mode!=="riding")rt.mode="riding";
   if(rt.mode==="riding"&&player.ridingId!==v.id)rt.mode="follow";
   const hover=(v.id==="wind"||v.id==="thunder")?5:0;
   if(rt.mode==="riding"){
-   mesh.position.set(player.pos.x,player.pos.y-BEAST_RIDE_Y[v.id],player.pos.z);
-   if(player.mesh)mesh.rotation.y=player.mesh.rotation.y;}
+   mesh.position.set(player.pos.x,player.pos.y,player.pos.z); // 神獸原點貼地/飛行高度，玩家模型站鞍座
+   if(player.mesh)mesh.rotation.y=player.mesh.rotation.y;
+   animateBeast(mesh,dt,(typeof moveVel!=="undefined")?Math.hypot(moveVel.x,moveVel.z):0);}
   else{const tx=player.pos.x+Math.sin(player.yaw+2.2)*10;
    const tz=player.pos.z+Math.cos(player.yaw+2.2)*10;
    const gy=groundYAt(tx,tz,player.pos.y+8);
@@ -4358,7 +4936,11 @@ function beastTick(dt){VILLAGES.forEach(v=>{const rt=beastRT(v.id),mesh=beastMes
     mesh.position.z+=(tz-mesh.position.z)*k;
     mesh.position.y+=(ty+Math.sin(S.playSeconds*1.6)*0.5-mesh.position.y)*k;}
    mesh.rotation.y=Math.atan2(player.pos.x-mesh.position.x,
-    player.pos.z-mesh.position.z);}
+    player.pos.z-mesh.position.z);
+   const fsp=(rt._lx===undefined||dt<=0)?0:Math.min(24,
+    Math.hypot(mesh.position.x-rt._lx,mesh.position.z-rt._lz)/dt);
+   rt._lx=mesh.position.x;rt._lz=mesh.position.z;
+   animateBeast(mesh,dt,fsp);}
   mesh.visible=true;
   rt.skillCd-=dt;
   if(rt.skillCd<=0){const e=nearestEnemy(mesh.position,17);
@@ -4428,7 +5010,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
     updateGame._night=night;updateGame._indoor=indoor;updateGame._dark=dark;
     scene.background.set(indoor?0x14101e:(dark?0x0a1024:(night?0x141c3a:0x87b5e8)));
     scene.fog.color.set(indoor?0x14101e:(dark?0x0a1024:(night?0x1a2444:0xa8c4ea)));
-    scene.fog.near=indoor?55:220;scene.fog.far=indoor?190:1450;}
+    scene.fog.near=indoor?55:400;scene.fog.far=indoor?190:2700;}
   sun.intensity=indoor?0.3:(dark?0.25:(night?0.35:1.35)); // 室內以水晶光為主，太陽/天光壓暗才不會把洞壁洗亮
   hemi.intensity=indoor?0.45:0.75;
   skyMat.uniforms.top.value.set(night||dark?0x0a1230:0x3f7fd6);
@@ -4449,9 +5031,20 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   else if(la.kind==="smoke")la.obj.position.y=la.baseY+Math.sin(S.playSeconds*0.5+la.phase)*2.4;
   else if(la.kind==="arc")la.obj.visible=!la._crisisOff&&Math.sin(S.playSeconds*7+la.phase)>-0.25;
   else if(la.kind==="finalOrb"){const a=la.phase+S.playSeconds*0.35;
-   la.obj.position.set(Math.cos(a)*30,64+Math.sin(S.playSeconds+la.phase*3)*2.5,-1128+Math.sin(a)*30);}}
+   la.obj.position.set(Math.cos(a)*30,64+Math.sin(S.playSeconds+la.phase*3)*2.5,WORLD.finalZ-56+Math.sin(a)*30);}}
  lodTimer-=dt;
  if(lodTimer<=0){lodTimer=0.25;updateLOD();checkWarpUnlocks();updateCamps();trialRuntimeCheck();if(typeof markExplored==="function")markExplored();}
+ /* 環境傷害：熔岩/火山高溫/雪峰嚴寒（對應元素大幅減免） */
+ if(S.zone==="world"&&!player.riding&&!player.cutscene){
+  const px=player.pos.x,pz=player.pos.z;
+  const dVolc=Math.hypot(px-VOLCANO.x,pz-VOLCANO.z);
+  if(dVolc<95&&player.pos.y<terrainH(px,pz)+3)
+   envDamage(14*dt*(S.elements&&S.elements.fire?0.35:1),"🌋 熔岩灼傷！快離開火山口（火元素耐熱）。");
+  else if(dVolc<380&&player.pos.y>24)
+   envDamage(3*dt*(S.elements&&S.elements.fire?0.2:1),"🔥 火山高溫消耗體力（火元素耐熱）。");
+  const dSnow=Math.hypot(px-SNOWPEAK.x,pz-SNOWPEAK.z);
+  if(dSnow<330&&player.pos.y>32)
+   envDamage(3.5*dt*(S.elements&&S.elements.ice?0.2:1),"❄️ 雪峰嚴寒消耗體力（冰元素耐寒）。");}
  // 移動
  let mx=0,mz=0;
  if(keys["w"]||keys["arrowup"])mz+=1;if(keys["s"]||keys["arrowdown"])mz-=1;
@@ -4466,8 +5059,14 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  const prevY=player.pos.y;
  const gy0=groundYAt(player.pos.x,player.pos.z,prevY);
  const airborne=gy0===null||prevY>gy0+0.35;
+ /* 游泳：深水（水面下地形>1.1）自動游泳；淺灘涉水走路 */
+ const waterInfo=(S.zone==="world"&&!player.riding)?waterLevelAt(player.pos.x,player.pos.z):null;
+ const deepWater=!!(waterInfo&&gy0!==null&&gy0<waterInfo.y-1.1);
+ const swimming=deepWater&&player.pos.y<waterInfo.y+0.25&&!player.climbing;
+ if(swimming&&!player._swimming)log("🏊 進入"+waterInfo.name+"游泳（耗耐力，水元素免耗加速；耐力盡回岸邊不扣血）。");
+ player._swimming=swimming;player._waterY=waterInfo?waterInfo.y:null;
  // 滑翔：空中按住跳躍/滑翔鈕（通用；風元素更快、下降更慢）
- player.gliding=airborne&&!!keys[" "]&&!player.riding&&player.velY<3;
+ player.gliding=airborne&&!!keys[" "]&&!player.riding&&player.velY<3&&!swimming;
  // 攀爬：藤蔓牆範圍內按住前進往上爬（耗耐力）
  let climbZone=null;
  if(!player.riding&&len>0.2&&player.stamina>1)
@@ -4479,13 +5078,20 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  const sprinting=keys["shift"]&&player.grounded&&!player.riding&&len>0.2&&player.stamina>1;
  if(sprinting)player.stamina=Math.max(0,player.stamina-20*dt);
  else if(player.climbing)player.stamina=Math.max(0,player.stamina-9*dt);
- else player.stamina=Math.min(100,player.stamina+16*dt);
+ else if(swimming&&len>0.2&&!(S.elements&&S.elements.water))
+  player.stamina=Math.max(0,player.stamina-7*dt); // 游泳耗耐力
+ else if(!swimming)player.stamina=Math.min(100,player.stamina+16*dt);
+ if(swimming&&player.stamina<=0&&!(S.elements&&S.elements.water)){
+  player.stamina=25;player.velY=0;moveVel.x=0;moveVel.z=0;
+  player.pos.set(lastGround.x,lastGround.y+0.1,lastGround.z);S.zone=lastGround.zone;
+  log("耐力耗盡，被水流送回岸邊（不扣血）。");}
  let wantVx=0,wantVz=0;
  if(len>0.001){const mag=Math.min(1,len),inv=mag/len;
   const lx=mx*inv,lz=mz*inv,cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
   const wx=lx*cy+lz*sy,wz=-lx*sy+lz*cy; // 本地輸入旋轉到世界（同 applyAxisAngle Y）
   let sp=moveSpeed();
-  if(sprinting)sp*=1.45;
+  if(swimming)sp*=(S.elements&&S.elements.water)?1.15:0.55;
+  if(sprinting&&!swimming)sp*=1.5;
   if(player.gliding)sp=glideSpeed();
   if(player.climbing)sp*=0.32;
   wantVx=wx*sp;wantVz=wz*sp;
@@ -4501,11 +5107,26 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  moveVel.z+=(wantVz-moveVel.z)*accelK;
  if(Math.abs(moveVel.x)<0.01&&wantVx===0)moveVel.x=0;
  if(Math.abs(moveVel.z)<0.01&&wantVz===0)moveVel.z=0;
+ const _prevX=player.pos.x,_prevZ=player.pos.z;
  player.pos.x+=moveVel.x*dt;player.pos.z+=moveVel.z*dt;
  resolveCollisions(player.pos); // 牆壁/建築AABB碰撞，不可穿牆
+ if(S.zone==="world"&&player.grounded&&!player.riding&&!player.climbing&&len>0.05){
+  const gx=(terrainH(player.pos.x+2,player.pos.z)-terrainH(player.pos.x-2,player.pos.z))/4;
+  const gz=(terrainH(player.pos.x,player.pos.z+2)-terrainH(player.pos.x,player.pos.z-2))/4;
+  const uphill=(player.pos.x-_prevX)*gx+(player.pos.z-_prevZ)*gz;
+  if(Math.hypot(gx,gz)>1.15&&uphill>0){player.pos.x=_prevX;player.pos.z=_prevZ;} // 陡坡>~49°走不上，改攀爬/繞路
+ }
+ if(S.zone==="world"){const rr=Math.hypot(player.pos.x,player.pos.z);
+  if(rr>2620){player.pos.x*=2620/rr;player.pos.z*=2620/rr; // 無盡之海邊界：洋流推回
+   if(!player._seaWarn||S.playSeconds-player._seaWarn>6){player._seaWarn=S.playSeconds;
+    log("前方是無盡之海，洋流把你推回岸邊。");}}}
  const moveAmt=Math.hypot(moveVel.x,moveVel.z);
  // 重力、上升氣流、滑翔下降、攀爬
- if(player.climbing){player.velY=6.2;player.gliding=false;}
+ if(swimming){player.gliding=false;
+  const floatY=waterInfo.y-0.55; // 浮在水面，跳躍可躍出爬岸
+  player.velY=keys[" "]?5.2:Math.max(-3,Math.min(3,(floatY-player.pos.y)*6));
+  if(Math.random()<dt*2.5)burst(new THREE.Vector3(player.pos.x,waterInfo.y+0.15,player.pos.z),0x9fd8ff,5);}
+ else if(player.climbing){player.velY=6.2;player.gliding=false;}
  else if(player.gliding){
   const sink=S.elements&&S.elements.wind?1.7:2.6;
   player.velY=Math.max(player.velY-14*dt,-sink);}
@@ -4518,7 +5139,10 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  if(inUpdraft)player.gliding=false;
  player.pos.y+=player.velY*dt;
  const gy=groundYAt(player.pos.x,player.pos.z,prevY);
- const flyRide=player.ridingId==="wind"||player.ridingId==="thunder"; // 風/雷神獸可飛越空島升降，其餘地面/水面騎乘
+ if(!player.grounded&&!swimming){
+  player._fallPeak=Math.max(player._fallPeak||player.pos.y,player.pos.y);
+  if(player.gliding||inUpdraft)player._fallSafe=true;}
+ const flyRide=player.ridingId==="wind"||player.ridingId==="thunder"; // 風/雷神獸可飛行升降，其餘地面/水面騎乘
  if(flyRide){
   if(keys[" "])player.pos.y=Math.min(64,player.pos.y+13*dt);
   if(keys["shift"])player.pos.y=Math.max(gy===null?3:gy,player.pos.y-13*dt);
@@ -4528,17 +5152,24 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   player.grounded=gy!==null&&player.pos.y<=gy+0.05;
   if(player.grounded)lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
  else if(gy!==null&&player.pos.y<=gy+0.02&&player.velY<=0.5){
+  if(!player.grounded&&!swimming&&!player.riding&&!player.climbing&&!player.cutscene){
+   const drop=(player._fallPeak||gy)-gy;
+   if(drop>18&&!player._fallSafe){const dmg=Math.min(45,(drop-18)*1.6);
+    envDamage(dmg,"💥 摔落傷害 -"+Math.round(dmg)+"（落差"+Math.round(drop)+"；滑翔/入水可免）。");
+    burst(player.pos,0xc9bda2,14);}}
+  player._fallPeak=null;player._fallSafe=false;
   player.pos.y=gy;player.velY=0;player.grounded=true;player.gliding=false;
   lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
  else{player.grounded=false;
   if(player.pos.y<-18&&!player.cutscene){ // 掉落虛空：回最近地面，不卡死（深淵演出除外）
    if(groundYAt(lastGround.x,lastGround.z,lastGround.y)===null){ // 最近地面本身不安全（舊存檔）：回起源地下城，不扣血、防死亡循環
-    player.pos.set(-3,0,2386);S.zone="origin";player.velY=0;moveVel.x=0;moveVel.z=0;
-    lastGround={x:-3,y:0,z:2386,zone:"origin"};log("已回到起源地下城安全出生點（不扣血）。");}
-   else{log("掉下空島！被風托回最近的地面。");damagePlayer(8);
+    player.pos.set(-3,0,3586);S.zone="origin";player.velY=0;moveVel.x=0;moveVel.z=0;
+    lastGround={x:-3,y:0,z:3586,zone:"origin"};log("已回到起源地下城安全出生點（不扣血）。");}
+   else{log("回到安全地面。"); // 大陸化：無虛空掉落扣血，僅防卡死保險
     if(S.hp>0){player.pos.set(lastGround.x,lastGround.y+0.1,lastGround.z);
      player.velY=0;moveVel.x=0;moveVel.z=0;S.zone=lastGround.zone;}}}}
  if(player.mesh){player.mesh.position.copy(player.pos);
+  if(player.ridingId)player.mesh.position.y+=BEAST_RIDE_Y[player.ridingId]||0; // 站在神獸鞍座上
   player.mesh.visible=player.stealth<=0;
   animateHumanoid(player.mesh,dt,Math.min(1.6,moveAmt/8),false,!player.grounded);}
  // 小龍跟隨
@@ -4560,7 +5191,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   player.pos.z-Math.cos(player.yaw)*Math.cos(camPitch)*camDist);
  if(camera.position.distanceToSquared(_camTarget)>3600)camera.position.copy(_camTarget);
  else camera.position.lerp(_camTarget,1-Math.exp(-dt*8));
- camera.lookAt(player.pos.x,player.pos.y+2.2,player.pos.z);
+ camera.lookAt(player.pos.x,player.pos.y+2.2+(player.ridingId?(BEAST_RIDE_Y[player.ridingId]||0)*0.55:0),player.pos.z);
  sun.position.set(player.pos.x+120,180,player.pos.z+60);
  sun.target.position.copy(player.pos);sun.target.updateMatrixWorld();
  // 互動提示
@@ -4600,6 +5231,8 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
       allies=allies.filter(a=>a!==targetAlly);allyDied(targetAlly);
       log(targetAlly.name+"倒下了。");}}
     else damagePlayer(e.dmg,e);}}
+  {const egy=groundYAt(e.pos.x,e.pos.z,e.pos.y+2.5);
+   if(egy!==null)e.pos.y+=(egy-e.pos.y)*Math.min(1,dt*10);} // 敵人貼地形
   e.mesh.position.copy(e.pos);
   if(dist<75){animateHumanoid(e.mesh,dt,dist>2.6&&dist<46,e.atkCd>0.95);
    if(e.bar)e.bar.lookAt(camera.position);}});
@@ -4616,6 +5249,8 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   else if(e&&a.atkCd<=0){a.atkCd=0.9;const wasAlive=e.hp>0;
    damageEnemy(e,a.dmg);a.mesh.userData.atkAnim=1;
    if(wasAlive&&e.hp<=0)grantSoldierExp(a,12+e.level*2);}
+  {const agy=groundYAt(a.pos.x,a.pos.z,a.pos.y+2.5);
+   if(agy!==null)a.pos.y+=(agy-a.pos.y)*Math.min(1,dt*10);} // 盟友貼地形
   a.mesh.position.copy(a.pos);animateHumanoid(a.mesh,dt,dist>want,false);});
  // 投射物
  projectiles=projectiles.filter(p=>{p.life-=dt;p.pos.addScaledVector(p.vel,dt);
@@ -4628,7 +5263,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
    damagePlayer(p.dmg);if(p.freeze)player.frozen=Math.max(player.frozen,p.freeze);
    if(p.poison)player.slow=Math.max(player.slow,2);dead=true;}
   if(dead)scene.remove(p.mesh);return !dead;});
- // 墜落物（空島墜落/箭雨）
+ // 墜落物（隕石墜落/箭雨）
  floaters=floaters.filter(f=>{f.mesh.position.y+=f.vy*dt;
   if(f.mesh.position.y<=0.4){burst(new THREE.Vector3(f.x,0,f.z),0xffd97a,10);
    if(f.friendly){const e=nearestEnemy(new THREE.Vector3(f.x,0,f.z),3.2);
@@ -4657,8 +5292,8 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   if(S.zone==="world"&&enemies.filter(e=>e.kind==="mob").length<Math.round(7*alignmentFx().countMul)){
    const a=Math.random()*6.28,r=30+Math.random()*16;
    const x=player.pos.x+Math.cos(a)*r,z=player.pos.z+Math.sin(a)*r;
-   const gy=groundYAt(x,z,player.pos.y);
-   if(gy!==null)spawnEnemy(x,z,{name:Math.random()<0.12?"小BOSS":"崩壞魔物",y:gy,
+   const gy=groundYAt(x,z,player.pos.y+6);
+   if(gy!==null&&gy>-1.2)spawnEnemy(x,z,{name:Math.random()<0.12?"小BOSS":"崩壞魔物",y:gy,
     miniBoss:Math.random()<0.12,color:0x7a4a5e,horns:Math.random()<0.4,
     scale:Math.random()<0.12?1.7:1});}}
  trialCheck();m3Tick(dt);
