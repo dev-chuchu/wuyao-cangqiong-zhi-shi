@@ -382,7 +382,7 @@ function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
   if(raw.tutorial>=3)raw.warp.center=true;
   Object.keys(raw.explored).forEach(k=>{if(/^c-?\d+,-?\d+$/.test(k))delete raw.explored[k];}); // 格網霧重開，區域id保留
   if(raw.castle){raw.castle.x=235;raw.castle.z=95;} // 玩家城堡搬中央平原預留地，建築/寶物保留
-  if(raw.zone==="world")pendingContinentReset=true;}
+  pendingContinentReset=true;} // 不分zone：舊座標一律作廢（舊origin z2386在新大陸是南岸外海）
  raw.saveVersion=6;return raw;}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36);}
 let memAccounts=null;function loadAccounts(){if(memAccounts)return memAccounts;try{memAccounts=JSON.parse(localStorage.getItem("wuyao_accounts")||"{}");}catch(e){memAccounts={};}return memAccounts;}
@@ -398,7 +398,7 @@ function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function saveGame(silent){if(!S)return;
  if(typeof syncSoldiersToSave==="function")syncSoldiersToSave();
  /* 虛空/掉落中不存當前座標，改存最近安全地面，避免重讀出生就掉死 */
- S.pos=(typeof groundYAt==="function"&&groundYAt(player.pos.x,player.pos.z,player.pos.y)===null&&typeof lastGround!=="undefined"&&lastGround)?[lastGround.x,lastGround.y,lastGround.z]:[player.pos.x,player.pos.y,player.pos.z];
+ S.pos=(typeof posUnsafe==="function"&&posUnsafe(player.pos.x,player.pos.y,player.pos.z,S.zone)&&typeof lastGround!=="undefined"&&lastGround&&!posUnsafe(lastGround.x,lastGround.y,lastGround.z,lastGround.zone))?[lastGround.x,lastGround.y,lastGround.z]:[player.pos.x,player.pos.y,player.pos.z];
  if(localMode){saveLocal({name:playerName||"本機冒險者",save:S});
   if(!silent)log(localStorageOK?"已存檔到本機（只存在這台裝置）。":"⚠ 這台裝置無法使用本機儲存，進度只暫存，關掉頁面會消失。");
   return;}
@@ -1259,6 +1259,18 @@ function waterLevelAt(x,z){
  if(rv&&!rv.dry&&rv.d<8.5)return{y:rv.y,name:rv.name};
  if(terrainH(x,z)<-2.05)return{y:-2,name:"外海"};
  return null;}
+/* 出生/存檔座標安全判定：外海海床 terrainH 回傳 -10 而非 null，舊檢查會放行出生水下，故獨立判定 */
+function posUnsafe(x,y,z,zone){
+ if(!isFinite(x+y+z))return true;
+ if(zone==="origin")return Math.hypot(x-ORIGIN.x,z-ORIGIN.z)>90||y<-2||y>60;
+ if(zone!=="world")return false; // 競技場等獨立區由 enterWorld 入口重導處理
+ const th=terrainH(x,z);
+ if(!isFinite(th)||th<-1.6||th>90)return true; // 外海/海床/異常高度
+ if(Math.hypot(x,z)>2550)return true; // 大陸邊界外
+ const wi=waterLevelAt(x,z),gy=groundYAt(x,z,y);
+ if(gy===null||y<gy-2||y>gy+60)return true;
+ if(wi&&gy<wi.y-1.1&&y<wi.y)return true; // 深水且出生在水面下
+ return false;}
 function envDamage(amount,label){ // 環境傷害：繞過護盾/無敵幀，死亡處理同damagePlayer
  if(!S||S.hp<=0||player.cutscene)return;
  S.hp-=amount;
@@ -2452,8 +2464,10 @@ function drawMinimap(){if(!S)return;const cv=$("minimapCanvas");if(!cv)return;
   scale=Math.min((W-14)/(maxX-minX),(H-14)/(maxZ-minZ));
   const ox=(W-(maxX-minX)*scale)/2,oy=(H-(maxZ-minZ)*scale)/2;
   toX=x=>ox+(x-minX)*scale;toY=z=>oy+(z-minZ)*scale;
-  // 大陸地形底圖（與大地圖共用預渲染圖/座標變換）
-  ctx.drawImage(continentMapImage(),toX(-MAP_EXT),toY(-MAP_EXT),MAP_EXT*2*scale,MAP_EXT*2*scale);
+  // 大陸地形底圖（與大地圖共用預渲染圖/座標變換）；預渲染失敗也要有底色+標記，不可整片空白
+  ctx.fillStyle="#d8c49a";ctx.fillRect(0,0,W,H);
+  try{ctx.drawImage(continentMapImage(),toX(-MAP_EXT),toY(-MAP_EXT),MAP_EXT*2*scale,MAP_EXT*2*scale);}
+  catch(e){ctx.fillStyle="#7fae62";ctx.beginPath();ctx.arc(W/2,H/2,W*0.42,0,6.29);ctx.fill();}
   ctx.fillStyle="rgba(101,78,40,.55)";
   chainIslands.forEach(isl=>{ctx.beginPath();ctx.arc(toX(isl.x),toY(isl.z),2.2,0,6.29);ctx.fill();});
   VILLAGES.forEach(v=>{const p=villagePos[v.id];
@@ -3763,7 +3777,7 @@ let _continentMapImg=null;
 const MAP_EXT=2620;
 function continentMapImage(){
  if(_continentMapImg)return _continentMapImg;
- const N=720,cv=document.createElement("canvas");cv.width=N;cv.height=N;
+ const N=360,cv=document.createElement("canvas"); // 360²足夠小地圖/大地圖，避免720²地形函數卡住首幀造成空白cv.width=N;cv.height=N;
  const ctx=cv.getContext("2d"),img=ctx.createImageData(N,N),data=img.data;
  const hs=new Float32Array(N*N),c=[0,0,0];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
@@ -4207,26 +4221,25 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
    else player.pos.set(0,0,28);
    S.zone="world";}
   log("已回到競技場入口，進度保留，重新進入即可續打。");}
- /* v6大地重聚遷移：world舊座標作廢→最近已解鎖傳送祭壇（無則中央平原），進度保留、不扣血 */
- if(pendingContinentReset&&S.tutorial>=3){
-  let best=null,bd=1e18;
-  WARPS.forEach(w=>{if(!warpUnlocked(w))return;
-   const d=Math.hypot(w.x-player.pos.x,w.z-player.pos.z);if(d<bd){bd=d;best=w;}});
-  if(best){player.pos.set(best.x,0,best.z+5);}
-  else player.pos.set(0,0,28);
-  S.zone="world";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
-  player.pos.y=groundYAt(player.pos.x,player.pos.z,1e9)||0;
+ /* v6大地重聚遷移：舊座標一律作廢，強制回安全點（完成教學→中央平原，未完成→起源地下城），不扣血 */
+ if(pendingContinentReset){
+  if(S.tutorial>=3){player.pos.set(0,0,28);S.zone="world";}
+  else{player.pos.set(-3,0,3586);S.zone="origin";player.yaw=2.75;}
+  player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
+  if(S.zone==="world")player.pos.y=groundYAt(player.pos.x,player.pos.z,1e9)||0;
   S.pos=[player.pos.x,player.pos.y,player.pos.z];
-  log("🌍 大地重聚：混沌龍之亂後，洛維亞浮島化作連續大陸——五村在原方向更遠處，道路、驛站、河流湖泊都連起來了。進度完整保留，已送到最近的傳送祭壇，不扣血。"+
+  log("🌍 大地重聚：洛維亞浮島化作連續大陸，進度完整保留，已回到安全地點，不扣血。"+
    (S.castle?"你的城堡已搬到中央平原預留地（中央城鎮東南）。":""));
   pendingContinentReset=false;pendingPosReset=false;}
  /* 存檔座標安全檢查：舊版存檔或座標不在安全地面（虛空/地下/異常高度）→重置起源地下城安全出生點，不扣血、進度保留 */
  {const gySafe=groundYAt(player.pos.x,player.pos.z,player.pos.y);
-  if(pendingPosReset||gySafe===null||player.pos.y<gySafe-2||player.pos.y>gySafe+60){
-   player.pos.set(-3,0,3586);S.zone="origin";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
-   S.pos=[-3,0,3586];player.yaw=2.75;
-   log("存檔位置與新世界不相容，已回到起源地下城安全出生點（進度保留、不扣血）。");}
-  else if(player.pos.y<gySafe)player.pos.y=gySafe;
+  if(pendingPosReset||posUnsafe(player.pos.x,player.pos.y,player.pos.z,S.zone)){
+   if(S.tutorial>=3){player.pos.set(0,0,28);S.zone="world";player.pos.y=groundYAt(0,28,1e9)||0;}
+   else{player.pos.set(-3,0,3586);S.zone="origin";player.yaw=2.75;}
+   player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
+   S.pos=[player.pos.x,player.pos.y,player.pos.z];
+   log("存檔位置在外海/水下或與新世界不相容，已回到安全地點（進度保留、不扣血）。");}
+  else if(gySafe!==null&&player.pos.y<gySafe)player.pos.y=gySafe;
   pendingPosReset=false;}
  ensureTutorialMonsters();syncM3State();
  lastGround={x:player.pos.x,y:player.pos.y||0,z:player.pos.z,zone:S.zone};
@@ -5150,7 +5163,7 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   if(player.pos.y<floorY)player.pos.y=floorY;
   if(player.velY<0)player.velY=0;
   player.grounded=gy!==null&&player.pos.y<=gy+0.05;
-  if(player.grounded)lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
+  if(player.grounded&&!posUnsafe(player.pos.x,gy,player.pos.z,S.zone))lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
  else if(gy!==null&&player.pos.y<=gy+0.02&&player.velY<=0.5){
   if(!player.grounded&&!swimming&&!player.riding&&!player.climbing&&!player.cutscene){
    const drop=(player._fallPeak||gy)-gy;
@@ -5159,10 +5172,10 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
     burst(player.pos,0xc9bda2,14);}}
   player._fallPeak=null;player._fallSafe=false;
   player.pos.y=gy;player.velY=0;player.grounded=true;player.gliding=false;
-  lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
+  if(!posUnsafe(player.pos.x,gy,player.pos.z,S.zone))lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
  else{player.grounded=false;
   if(player.pos.y<-18&&!player.cutscene){ // 掉落虛空：回最近地面，不卡死（深淵演出除外）
-   if(groundYAt(lastGround.x,lastGround.z,lastGround.y)===null){ // 最近地面本身不安全（舊存檔）：回起源地下城，不扣血、防死亡循環
+   if(posUnsafe(lastGround.x,lastGround.y,lastGround.z,lastGround.zone)){ // 最近地面本身不安全（舊存檔/海床）：回起源地下城，不扣血、防死亡循環
     player.pos.set(-3,0,3586);S.zone="origin";player.velY=0;moveVel.x=0;moveVel.z=0;
     lastGround={x:-3,y:0,z:3586,zone:"origin"};log("已回到起源地下城安全出生點（不扣血）。");}
    else{log("回到安全地面。"); // 大陸化：無虛空掉落扣血，僅防卡死保險
