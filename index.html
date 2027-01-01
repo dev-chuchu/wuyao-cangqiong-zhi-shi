@@ -366,31 +366,19 @@ function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
    raw.pos=[0,0,28]; // 舊小世界位置→中央平原祭壇
   if(raw.zone==="origin"&&raw.pos[2]<1000)raw.pos=[-3,0,3586]; // 地下城已搬遠
   if(raw.castle&&Math.hypot(raw.castle.x,raw.castle.z)<320){raw.castle.x=38;raw.castle.z=46;}
-  if(raw.tutorial>=3)raw.warp.center=true;
-  VILLAGES.forEach(v=>{const st=raw.villages[v.id]||{};
-   if(st.elderMet||st.crisisDone||st.bossDone||st.beastDone||st.attacked)raw.warp["elder-"+v.id]=true;
-   if(st.crisisDone||st.bossDone||st.attacked)raw.warp["castle-"+v.id]=true;
-   if(st.beastDone||st.attacked)raw.warp["beast-"+v.id]=true;});
-  if(raw.chaosDone||raw.finalDone)raw.warp.final=true;}
+  /* 傳送點不因劇情進度自動啟動：一律親自走到祭壇互動 */}
  if((raw.saveVersion||0)<4){ // M3：士兵補id/經驗，危機進度欄位由villageState補齊
   raw.soldiers.forEach((so,i)=>{if(so&&typeof so==="object"){
    if(!so.id)so.id="soldier-mig-"+i;if(typeof so.exp!=="number")so.exp=0;
    if(typeof so.level!=="number")so.level=1;}});
   raw.soldiers=raw.soldiers.filter(so=>so&&typeof so.type==="string");}
  if(oldVer<5)pendingPosReset=true; // v5前座標與超大世界不相容：進世界時重置位置（進度保留、不扣血）
- if(oldVer<6){ // v6大地重聚：浮島化作連續大陸，進度全保留、不扣血
-  if(raw.tutorial>=3)raw.warp.center=true;
+ if(oldVer<6){ // v6大地重聚：浮島化作連續大陸，進度全保留、不扣血（傳送點不自動啟動）
   Object.keys(raw.explored).forEach(k=>{if(/^c-?\d+,-?\d+$/.test(k))delete raw.explored[k];}); // 格網霧重開，區域id保留
   if(raw.castle){raw.castle.x=235;raw.castle.z=95;} // 玩家城堡搬中央平原預留地，建築/寶物保留
   pendingContinentReset=true;} // 不分zone：舊座標一律作廢（舊origin z2386在新大陸是南岸外海）
- if(oldVer<7){/* v7傳送改走去啟動制：舊存檔保留——已啟動(S.warp)原封不動；
-   舊制靠劇情條件已能傳的點一次性轉為已啟動，避免進度倒退；之後新點一律親自到祭壇互動啟動 */
-  if(raw.tutorial>=3)raw.warp.center=true;
-  VILLAGES.forEach(v=>{const st=raw.villages[v.id]||{};
-   if(st.elderMet||st.crisisDone||st.bossDone||st.beastDone||st.attacked)raw.warp["elder-"+v.id]=true;
-   if(st.crisisDone||st.bossDone||st.attacked)raw.warp["castle-"+v.id]=true;
-   if(st.beastDone||st.attacked)raw.warp["beast-"+v.id]=true;});
-  if(raw.chaosDone||raw.finalDone)raw.warp.final=true;}
+ if(oldVer<7){/* v7傳送走去啟動制：不依劇情/教學自動啟動任何祭壇；
+   只有玩家親自到祭壇互動寫入的 S.warp 才算已啟動，未啟動地圖不顯示、不可傳 */}
  raw.saveVersion=7;return raw;}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36);}
 let memAccounts=null;function loadAccounts(){if(memAccounts)return memAccounts;try{memAccounts=JSON.parse(localStorage.getItem("wuyao_accounts")||"{}");}catch(e){memAccounts={};}return memAccounts;}
@@ -449,40 +437,43 @@ addEventListener("resize",()=>{const s=stageSize();camera.aspect=16/9;camera.upd
 /* 程序生成 Canvas 紋理（無外部圖片依賴） */
 function seededRand(seed){let x=seed;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};}
 function makeTexture(kind,seed){const cv=document.createElement("canvas");cv.width=cv.height=256;const g=cv.getContext("2d");const rnd=seededRand(seed||7);
- const pal={grass:["#4d8f3f","#69b356","#386b2e","#8fce6e"],rock:["#6d6258","#85786a","#544a42","#9a8b78"],wood:["#7a5636","#966f45","#5d4028","#b08254"],
+ const pal={grass:["#4d8f3f","#69b356","#386b2e","#8fce6e"],rock:["#8a7f72","#9a8d7c","#7a6f62","#aca08e"],wood:["#7a5636","#966f45","#5d4028","#b08254"],
  stone:["#8d877c","#a39b8d","#6f6a60","#bab1a0"],sand:["#d9c28e","#ecd9a8","#c2a873","#f6e8bc"],snow:["#eaf4ff","#ffffff","#cfe4f7","#dff0ff"],
  lava:["#3a1c14","#e85a1e","#ffb02e","#7a2410"],ice:["#bfe6ff","#e8f7ff","#8fcdf2","#ffffff"],roof:["#7a4a3a","#96604a","#5f382c","#ad7258"],
- cloth:["#8a8a96","#a8a8b4","#6e6e7a","#c2c2cc"],dirt:["#6e5638","#876b45","#54402a","#9c7f55"],
+ cloth:["#c4c4cc","#d4d4dc","#aeb0ba","#e2e2e8"],dirt:["#6e5638","#876b45","#54402a","#9c7f55"],
  plaster:["#e6dcc4","#f2ead2","#d4c6a4","#cbb894"],leaf:["#2e6e2e","#3f8f3a","#245424","#5aa84e"],
  water:["#1d6fb8","#2d8fd6","#155a96","#7fc4e8"],detail:["#b8b8b8","#d8d8d8","#8f8f8f","#f0f0f0"]}[kind]||["#888","#aaa","#666","#ccc"];
  g.fillStyle=pal[0];g.fillRect(0,0,256,256);
  if(kind==="wood"){for(let i=0;i<8;i++){g.fillStyle=pal[i%2?1:2];g.fillRect(i*32,0,30,256);
-   g.strokeStyle="rgba(40,24,12,.55)";for(let j=0;j<14;j++){g.beginPath();const x=i*32+4+rnd()*24;g.moveTo(x,0);g.bezierCurveTo(x+4,80,x-4,170,x+2,256);g.stroke();}}}
- else if(kind==="stone"||kind==="roof"){const bh=kind==="roof"?26:42;for(let y=0;y<256/bh;y++)for(let x=-1;x<4;x++){const ox=(y%2)*42;
+   g.strokeStyle="rgba(40,24,12,.20)";for(let j=0;j<7;j++){g.beginPath();const x=i*32+4+rnd()*24;g.moveTo(x,0);g.bezierCurveTo(x+4,80,x-4,170,x+2,256);g.stroke();}}}
+ else if(kind==="stone"||kind==="roof"){g.fillStyle=kind==="roof"?"#8a6a58":"#a89f8e";g.fillRect(0,0,256,256);const bh=kind==="roof"?26:42;for(let y=0;y<256/bh;y++)for(let x=-1;x<4;x++){const ox=(y%2)*42;
    g.fillStyle=pal[Math.floor(rnd()*4)];g.fillRect(x*84+ox+2,y*bh+2,80,bh-4);
    g.fillStyle="rgba(255,255,255,.14)";g.fillRect(x*84+ox+2,y*bh+2,80,4);}}
  else if(kind==="grass"){
   for(let i=0;i<130;i++){g.fillStyle=pal[Math.floor(rnd()*4)];g.globalAlpha=0.20+rnd()*0.25; // 大片明暗色斑，破平色感
    g.beginPath();g.ellipse(rnd()*256,rnd()*256,14+rnd()*42,9+rnd()*26,rnd()*3.2,0,7);g.fill();}
   g.globalAlpha=1;
-  for(let i=0;i<7000;i++){g.strokeStyle=pal[Math.floor(rnd()*4)];g.lineWidth=1;const x=rnd()*256,y=rnd()*256;
-   g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*5,y-4-rnd()*9);g.stroke();}
+  g.globalAlpha=0.38;
+  for(let i=0;i<2400;i++){g.strokeStyle=pal[1+Math.floor(rnd()*3)];g.lineWidth=1;const x=rnd()*256,y=rnd()*256;
+   g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*4,y-3-rnd()*6);g.stroke();}
+  g.globalAlpha=1;
   for(let i=0;i<500;i++){g.fillStyle="#6e5638";g.globalAlpha=0.25;g.fillRect(rnd()*256,rnd()*256,2,2);} // 露土點
   g.globalAlpha=1;
   for(let i=0;i<26;i++){g.fillStyle=rnd()<0.5?"#fff6b8":"#ffb7d9";g.beginPath();g.arc(rnd()*256,rnd()*256,1.5,0,7);g.fill();}}
  else if(kind==="lava"){for(let i=0;i<70;i++){g.strokeStyle=pal[1+Math.floor(rnd()*2)];g.lineWidth=2+rnd()*6;g.beginPath();
    let x=rnd()*256,y=rnd()*256;g.moveTo(x,y);for(let j=0;j<5;j++){x+=(rnd()-0.5)*90;y+=(rnd()-0.5)*90;g.lineTo(x,y);}g.stroke();}}
- else if(kind==="ice"){for(let i=0;i<110;i++){g.strokeStyle=pal[Math.floor(rnd()*4)];g.lineWidth=1+rnd()*2;g.beginPath();
-   const x=rnd()*256,y=rnd()*256;g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*130,y+(rnd()-0.5)*130);g.stroke();}}
+ else if(kind==="ice"){g.globalAlpha=0.4;for(let i=0;i<42;i++){g.strokeStyle=pal[Math.floor(rnd()*4)];g.lineWidth=1+rnd()*2;g.beginPath();
+   const x=rnd()*256,y=rnd()*256;g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*90,y+(rnd()-0.5)*90);g.stroke();}g.globalAlpha=1;}
  else if(kind==="rock"){
   for(let y=0;y<256;y+=10+rnd()*16){g.fillStyle=pal[Math.floor(rnd()*4)];g.globalAlpha=0.35+rnd()*0.3; // 岩層條紋
    g.fillRect(0,y,256,5+rnd()*11);}
   g.globalAlpha=1;
-  for(let i=0;i<2400;i++){g.fillStyle=pal[Math.floor(rnd()*4)];const r=1+rnd()*8;
+  g.globalAlpha=0.5;for(let i=0;i<1500;i++){g.fillStyle=pal[Math.floor(rnd()*4)];const r=1+rnd()*7;
    g.beginPath();g.arc(rnd()*256,rnd()*256,r,0,7);g.fill();}
-  for(let i=0;i<90;i++){g.strokeStyle="rgba(28,22,18,.55)";g.lineWidth=1+rnd();g.beginPath(); // 裂縫
+  g.globalAlpha=1;
+  for(let i=0;i<22;i++){g.strokeStyle="rgba(40,34,28,.16)";g.lineWidth=1;g.beginPath(); // 淡裂縫（舊版太黑像刮痕）
    let x=rnd()*256,y=rnd()*256;g.moveTo(x,y);
-   for(let j=0;j<4;j++){x+=(rnd()-0.5)*70;y+=(rnd()-0.5)*46;g.lineTo(x,y);}g.stroke();}
+   for(let j=0;j<3;j++){x+=(rnd()-0.5)*38;y+=(rnd()-0.5)*26;g.lineTo(x,y);}g.stroke();}
   for(let i=0;i<160;i++){g.fillStyle="rgba(255,250,238,.20)";g.fillRect(rnd()*256,rnd()*256,2+rnd()*5,1.5);}} // 高光碎面
  else if(kind==="snow"){
   for(let i=0;i<110;i++){g.fillStyle=rnd()<0.5?"#d6e8f8":"#ffffff";g.globalAlpha=0.22+rnd()*0.3;
@@ -501,8 +492,8 @@ function makeTexture(kind,seed){const cv=document.createElement("canvas");cv.wid
  else if(kind==="plaster"){
   for(let i=0;i<1900;i++){g.fillStyle=pal[Math.floor(rnd()*4)];g.globalAlpha=0.35+rnd()*0.4;
    g.beginPath();g.arc(rnd()*256,rnd()*256,1+rnd()*5,0,7);g.fill();}
-  g.globalAlpha=1;g.strokeStyle="rgba(120,100,70,.28)";
-  for(let i=0;i<26;i++){g.beginPath();const x=rnd()*256,y=rnd()*256;g.moveTo(x,y);
+  g.globalAlpha=1;g.strokeStyle="rgba(120,100,70,.10)";
+  for(let i=0;i<9;i++){g.beginPath();const x=rnd()*256,y=rnd()*256;g.moveTo(x,y);
    g.lineTo(x+(rnd()-0.5)*54,y+(rnd()-0.5)*30);g.stroke();}} // 抹灰細紋
  else if(kind==="leaf"){
   for(let i=0;i<1500;i++){g.fillStyle=pal[Math.floor(rnd()*4)];g.globalAlpha=0.75+rnd()*0.25;
@@ -517,6 +508,9 @@ function makeTexture(kind,seed){const cv=document.createElement("canvas");cv.wid
    g.lineWidth=1+rnd()*2.6;const x=rnd()*256,y=rnd()*256,len=18+rnd()*64;g.beginPath();
    g.moveTo(x,y);g.quadraticCurveTo(x+len/2,y-4-rnd()*6,x+len,y);g.stroke();} // 波紋弧線
   g.globalAlpha=1;}
+ else if(kind==="cloth"){ // 細織紋：MAT共用此貼圖，舊版落入深灰斑點分支讓牆面/物件滿是黑刮痕
+  for(let i=0;i<256;i+=4){g.fillStyle=i%8?"rgba(255,255,255,.07)":"rgba(0,0,0,.045)";g.fillRect(0,i,256,2);g.fillRect(i,0,2,256);}
+  for(let i=0;i<500;i++){g.fillStyle=pal[Math.floor(rnd()*4)];g.globalAlpha=0.16;g.fillRect(rnd()*256,rnd()*256,2,1);}g.globalAlpha=1;}
  else if(kind==="detail"){ // 中性細節噪聲：地形近距離顆粒（乘在頂點色上）
   for(let i=0;i<5200;i++){const v=128+Math.floor((rnd()-0.5)*110);
    g.fillStyle="rgb("+v+","+v+","+v+")";g.fillRect(rnd()*256,rnd()*256,1+rnd()*2.4,1+rnd()*2.4);}
@@ -1474,11 +1468,11 @@ const ORIGIN={x:0,z:3600}; // 獨立區搬離超大世界範圍，避免被看�
 (function buildOrigin(){
  curChunk=chunkAt(ORIGIN.x,ORIGIN.z,60);
  const caveTex=(rx,ry)=>{const t=TEX.rock.clone();t.needsUpdate=true;t.repeat.set(rx,ry);return t;};
- const floor=cyl(48,48,2,new THREE.MeshStandardMaterial({map:caveTex(14,14),color:0x4a4460,roughness:1}),ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true;floor.castShadow=false; // 半徑48>牆47，地板與牆重疊不留縫
+ const floor=cyl(48,48,2,new THREE.MeshStandardMaterial({map:caveTex(7,7),color:0xc0b8d4,roughness:1}),ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true;floor.castShadow=false; // 半徑48>牆47，地板與牆重疊不留縫
  addGround(ORIGIN.x,ORIGIN.z,46,0);
- const wall=cyl(47,47,46,new THREE.MeshStandardMaterial({map:caveTex(28,3),color:0x403a58,roughness:1,side:THREE.BackSide}),ORIGIN.x,21,ORIGIN.z,curChunk,36); // 牆高至y44，與天花板錐體重疊封縫；深色岩紋（純色hex被當linear會洗成淺藍灰）
+ const wall=cyl(47,47,46,new THREE.MeshStandardMaterial({map:caveTex(14,2),color:0xaea6c8,roughness:1,side:THREE.BackSide}),ORIGIN.x,21,ORIGIN.z,curChunk,36); // 牆高至y44，與天花板錐體重疊封縫；深色岩紋（純色hex被當linear會洗成淺藍灰）
  wall.castShadow=false;wall.receiveShadow=false;
- const ceil=cone(48,16,new THREE.MeshStandardMaterial({map:caveTex(16,2),color:0x2c2740,roughness:1,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z);ceil.castShadow=false;ceil.receiveShadow=false; // 底半徑48>牆47，重疊封縫
+ const ceil=cone(48,16,new THREE.MeshStandardMaterial({map:caveTex(8,1),color:0x8a82a8,roughness:1,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z);ceil.castShadow=false;ceil.receiveShadow=false; // 底半徑48>牆47，重疊封縫
  const crystal=cone(3.2,11,EMAT(0x9fe8ff,1.4),ORIGIN.x,8,ORIGIN.z);
  crystal.rotation.x=Math.PI;
  const cl=new THREE.PointLight(0x9fe8ff,1.8,90);cl.position.set(ORIGIN.x,10,ORIGIN.z);curChunk.add(cl);
@@ -2921,14 +2915,37 @@ function drawMinimap(){if(!S)return;const cv=$("minimapCanvas");if(!cv)return;
   chaos:[CHAOS_ARENA.x,CHAOS_ARENA.z,70],trial:[TRIAL.x,TRIAL.z,76]}[S.zone];
  if(local){scale=(W/2-10)/local[2];
   toX=x=>W/2+(x-local[0])*scale;toY=z=>H/2+(z-local[1])*scale;
-  ctx.fillStyle="#c9b183";ctx.beginPath();
-  ctx.arc(W/2,H/2,local[2]*scale,0,6.29);ctx.fill();}
+  // 獨立區小地圖畫實際場地（舊版只有米色圓＝米色空白）
+  ctx.fillStyle="#241f33";ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.beginPath();ctx.arc(W/2,H/2,local[2]*scale,0,6.29);ctx.clip();
+  ctx.fillStyle=S.zone==="origin"?"#4a4460":"#5a5248";ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="rgba(255,240,200,.20)";ctx.lineWidth=1;
+  for(let rr=14;rr<local[2];rr+=14){ctx.beginPath();ctx.arc(W/2,H/2,rr*scale,0,6.29);ctx.stroke();}
+  if(S.zone==="origin"){
+   ctx.fillStyle="rgba(45,143,214,.65)";ctx.fillRect(toX(ORIGIN.x-30),toY(ORIGIN.z+27.5),60*scale,5*scale); // 地下河
+   ctx.fillStyle="#c9b183";
+   for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
+    ctx.fillRect(toX(ORIGIN.x+Math.cos(a)*34)-3,toY(ORIGIN.z+Math.sin(a)*34)-3,6,6);}
+   for(let i=0;i<8;i++){const a=i/8*Math.PI*2+0.4;
+    ctx.fillRect(toX(ORIGIN.x+Math.cos(a)*24)-2.5,toY(ORIGIN.z+Math.sin(a)*24)-2.5,5,5);}
+   ctx.fillStyle="#9fe8ff";ctx.beginPath(); // 中央水晶
+   ctx.moveTo(toX(ORIGIN.x),toY(ORIGIN.z)-7);ctx.lineTo(toX(ORIGIN.x)+5,toY(ORIGIN.z));
+   ctx.lineTo(toX(ORIGIN.x),toY(ORIGIN.z)+7);ctx.lineTo(toX(ORIGIN.x)-5,toY(ORIGIN.z));ctx.closePath();ctx.fill();
+   ctx.fillStyle="#ffd700";ctx.fillRect(toX(ORIGIN.x+18)-3.5,toY(ORIGIN.z-30)-3.5,7,7); // 升降梯
+  }else{ // 競技場：柱列＋中央標記
+   ctx.fillStyle="#d8ccb8";
+   for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+    ctx.beginPath();ctx.arc(toX(local[0]+Math.cos(a)*local[2]*0.72),toY(local[1]+Math.sin(a)*local[2]*0.72),3,0,6.29);ctx.fill();}
+   ctx.fillStyle="#ffd97a";ctx.beginPath();ctx.arc(W/2,H/2,4,0,6.29);ctx.fill();}
+  ctx.restore();
+  ctx.strokeStyle="#8a7a5a";ctx.lineWidth=3;ctx.beginPath();
+  ctx.arc(W/2,H/2,local[2]*scale,0,6.29);ctx.stroke();}
  else{const minX=-2520,maxX=2520,minZ=-2520,maxZ=2520;
   scale=Math.min((W-14)/(maxX-minX),(H-14)/(maxZ-minZ));
   const ox=(W-(maxX-minX)*scale)/2,oy=(H-(maxZ-minZ)*scale)/2;
   toX=x=>ox+(x-minX)*scale;toY=z=>oy+(z-minZ)*scale;
   // 大陸地形底圖（與大地圖共用預渲染圖/座標變換）；預渲染失敗也要有底色+標記，不可整片空白
-  ctx.fillStyle="#d8c49a";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#7ea8b8";ctx.fillRect(0,0,W,H);
   try{ctx.drawImage(continentMapImage(),toX(-MAP_EXT),toY(-MAP_EXT),MAP_EXT*2*scale,MAP_EXT*2*scale);}
   catch(e){ctx.fillStyle="#7fae62";ctx.beginPath();ctx.arc(W/2,H/2,W*0.42,0,6.29);ctx.fill();}
   ctx.fillStyle="rgba(101,78,40,.55)";
@@ -3177,6 +3194,9 @@ function clearArenaEnemies(kinds){ // 進競技場前清舊敵人，避免死亡
  return removed;}
 function teleport(x,z,zone){const gy=groundYAt(x,z,1e9);
  player.pos.set(x,gy===null?0:gy,z);player.velY=0;S.zone=zone;
+ player._fallPeak=null;player._fallSafe=true;player.grounded=true; // 傳送落地不算摔落（舊版保留高空峰值，點擊傳送後扣血）
+ if(typeof moveVel!=="undefined"){moveVel.x=0;moveVel.z=0;}
+ player.invuln=Math.max(player.invuln||0,1);
  if(zone==="world")updateTerrainChunks(x,z);
  player.riding=null;player.ridingId=null;player.gliding=false;player.climbing=false;
  if(typeof beastRuntime!=="undefined")VILLAGES.forEach(v=>{
@@ -4236,9 +4256,10 @@ function openMapMenu(){
   const scale=Math.min((cv.width-20)/(maxX-minX),(cv.height-20)/(maxZ-minZ));
   const ox=(cv.width-(maxX-minX)*scale)/2,oy=(cv.height-(maxZ-minZ)*scale)/2;
   const wx=minX+(px-ox)/scale,wz=minZ+(py-oy)/scale;
-  let best=null,bd=55;
-  WARPS.forEach(w=>{const d=Math.hypot(w.x-wx,w.z-wz);if(d<bd){bd=d;best=w;}});
-  if(best&&warpUnlocked(best))travelTo(best.id);else log("點已啟動的金色傳送點前往；未啟動的祭壇地圖不顯示。");};}
+  let best=null,bd=70;
+  WARPS.forEach(w=>{if(!warpUnlocked(w))return; // 未啟動不參與點擊判定，絕不可傳
+   const d=Math.hypot(w.x-wx,w.z-wz);if(d<bd){bd=d;best=w;}});
+  if(best)travelTo(best.id);else log("點已啟動的金色傳送點前往；未啟動的祭壇地圖不顯示。");};}
 
 /* ================= 地圖（曠野之息風：羊皮紙/等高線/霧區/不重疊標記） ================= */
 const MAP_REGIONS=()=>[{id:"center",x:0,z:0,r:340,name:"中央平原"},
@@ -4328,7 +4349,8 @@ function drawMapTerrain(ctx,W,H,toX,toY,u){
  Object.keys(ex).forEach(k=>{if(!/^c-?\d+,-?\d+$/.test(k))return;
   const parts=k.slice(1).split(",");hole(+parts[0]*160,+parts[1]*160,240);});
  WARPS.forEach(w=>{if(warpUnlocked(w))hole(w.x,w.z,170);});
- if(player&&player.pos)hole(player.pos.x,player.pos.z,260);
+ if(player&&player.pos&&S&&S.zone==="world")hole(player.pos.x,player.pos.z,260);
+ else hole(0,0,420); // 獨立區開圖：以中央平原為預覽，不整片霧/偏移到南側
  f.globalCompositeOperation="source-over";
  f.fillStyle="rgba(235,228,210,.055)";
  for(let i=0;i<46;i++){const px=mapSeed(i,21)*W,py=mapSeed(17,i)*H;
@@ -4409,7 +4431,7 @@ function drawBigMap(){const cv=$("bigMap");if(!cv)return;const ctx=cv.getContext
  const qt=questTarget();
  if(qt){ctx.strokeStyle="#c98a00";ctx.lineWidth=3;ctx.beginPath();
   ctx.arc(toX(qt.x),toY(qt.z),13,0,6.29);ctx.stroke();}
- drawMapPlayerArrow(ctx,toX(player.pos.x),toY(player.pos.z),0.85);
+ if(S.zone==="world")drawMapPlayerArrow(ctx,toX(player.pos.x),toY(player.pos.z),0.85);
  ctx.fillStyle="#3d2c14";ctx.font="bold 15px sans-serif";ctx.textAlign="center";
  ctx.fillText("N ↑",W/2,20);}
 
@@ -4434,13 +4456,15 @@ function mapWorldMarkers(){const ms=[];
  return ms;}
 function openWorldMap(){if(!S)return;closeMenu();mapPaused=true;for(const k in keys)keys[k]=false;joyVec.x=0;joyVec.y=0; // 開地圖暫停：掉落/扣血/敵人全停
  $("bigMapOverlay").classList.remove("hidden");
- mapView.cx=player.pos.x;mapView.cz=player.pos.z;
+ if(S.zone==="world"){mapView.cx=Math.max(-2400,Math.min(2400,player.pos.x));
+  mapView.cz=Math.max(-2400,Math.min(2400,player.pos.z));}
+ else{mapView.cx=0;mapView.cz=0;} // 獨立區座標(z=3600等)不在大陸上，不可當地圖中心（舊版偏移到南側霧區）
  if(mapView.scale<0.2)mapView.scale=0.32;
  drawWorldMap();}
 function closeWorldMap(){$("bigMapOverlay").classList.add("hidden");mapPaused=false;for(const k in keys)keys[k]=false;joyVec.x=0;joyVec.y=0;} // 關地圖恢復，清掉暫停期間按住的鍵避免暴衝
 function drawWorldMap(){const cv=$("bigMapCanvas");if(!cv||$("bigMapOverlay").classList.contains("hidden"))return;
  const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
- if(cv.width!==Math.round(r.width*dpr)){cv.width=r.width*dpr;cv.height=r.height*dpr;}
+ if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
  const ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
  const u=mapView.scale*dpr;
  const toX=x=>W/2+(x-mapView.cx)*u;
@@ -4459,7 +4483,7 @@ function drawWorldMap(){const cv=$("bigMapCanvas");if(!cv||$("bigMapOverlay").cl
  const qt=questTarget();
  if(qt){ctx.strokeStyle="#c98a00";ctx.lineWidth=3*dpr;ctx.beginPath();
   ctx.arc(toX(qt.x),toY(qt.z),(18+Math.sin(performance.now()/280)*3)*dpr,0,6.29);ctx.stroke();}
- drawMapPlayerArrow(ctx,toX(player.pos.x),toY(player.pos.z),dpr);
+ if(S.zone==="world")drawMapPlayerArrow(ctx,toX(player.pos.x),toY(player.pos.z),dpr);
  // 指北針
  ctx.save();ctx.translate(W-52*dpr,58*dpr);
  ctx.fillStyle="rgba(246,236,205,.92)";ctx.strokeStyle="#5a4526";ctx.lineWidth=2*dpr;
@@ -4469,35 +4493,55 @@ function drawWorldMap(){const cv=$("bigMapCanvas");if(!cv||$("bigMapOverlay").cl
  ctx.fillStyle="#3d2c14";ctx.font="bold "+(13*dpr)+"px sans-serif";
  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("N",0,14*dpr);ctx.restore();}
 (function worldMapInput(){const cv=$("bigMapCanvas");if(!cv)return;
- const ptrs=new Map();let last=null,pinch=0,moved=0;
+ const ptrs=new Map();let last=null,pinch=0,pinchMid=null,moved=0;
+ const clampView=()=>{mapView.cx=Math.max(-2600,Math.min(2600,mapView.cx));
+  mapView.cz=Math.max(-2600,Math.min(2600,mapView.cz));};
+ // 以游標/雙指中點為錨縮放：錨點下的世界座標縮放前後不動（舊版只改scale，地圖往中心漂移偏移）
+ const zoomAt=(factor,clientX,clientY)=>{const r=cv.getBoundingClientRect();
+  const px=clientX-r.left-r.width/2,py=clientY-r.top-r.height/2;
+  const wx=mapView.cx+px/mapView.scale,wz=mapView.cz+py/mapView.scale;
+  mapView.scale=Math.max(0.08,Math.min(2.4,mapView.scale*factor));
+  mapView.cx=wx-px/mapView.scale;mapView.cz=wz-py/mapView.scale;clampView();drawWorldMap();};
  cv.addEventListener("pointerdown",e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   last={x:e.clientX,y:e.clientY};moved=0;
-  if(ptrs.size===2){const a=[...ptrs.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
+  if(ptrs.size===2){const a=[...ptrs.values()];
+   pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+   pinchMid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};moved=99;}
   try{cv.setPointerCapture(e.pointerId);}catch(_){}});
  cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
-   if(pinch>0)mapView.scale=Math.max(0.08,Math.min(2.4,mapView.scale*d/pinch));
-   pinch=d;moved=99;drawWorldMap();return;}
+   const mid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+   if(pinchMid){mapView.cx-=(mid.x-pinchMid.x)/mapView.scale;
+    mapView.cz-=(mid.y-pinchMid.y)/mapView.scale;} // 雙指平移跟著中點
+   pinchMid=mid;
+   if(pinch>0&&d>0)zoomAt(d/pinch,mid.x,mid.y);else{clampView();drawWorldMap();}
+   pinch=d;moved=99;return;}
   if(!last)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;
   moved+=Math.abs(dx)+Math.abs(dy);
-  mapView.cx-=dx/mapView.scale;mapView.cz-=dy/mapView.scale;
+  mapView.cx-=dx/mapView.scale;mapView.cz-=dy/mapView.scale;clampView();
   last={x:e.clientX,y:e.clientY};drawWorldMap();});
- const up=e=>{ptrs.delete(e.pointerId);
-  if(moved<6){const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
-   const x=(e.clientX-r.left)*dpr,y=(e.clientY-r.top)*dpr;
-   let best=null,bd=34*dpr;
-   mapMarkers.forEach(m=>{const d=Math.hypot(m.sx-x,m.sy-y);if(d<bd){bd=d;best=m;}});
-   if(best){$("bigMapInfo").innerHTML="<b style='color:"+best.color+"'>"+best.icon+" "+best.name+"</b><br>"+best.desc+
-    (best.warp?"<br><button class='btn small gold' onclick='closeWorldMap();travelTo(\""+best.warp+"\")'>傳送前往</button>":"");}}};
- cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",e=>ptrs.delete(e.pointerId));
+ const up=e=>{const wasPinch=ptrs.size>1;ptrs.delete(e.pointerId);
+  if(ptrs.size===1){const a=[...ptrs.values()][0];last={x:a.x,y:a.y};pinch=0;pinchMid=null;return;}
+  // 雙指放開一指後重置last，避免剩餘手指用舊座標拖曳造成跳動偏移
+  if(wasPinch||moved>=6)return;
+  const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+  const x=(e.clientX-r.left)*dpr,y=(e.clientY-r.top)*dpr;
+  let best=null,bd=34*dpr;
+  mapMarkers.forEach(m=>{const d=Math.hypot(m.sx-x,m.sy-y);if(d<bd){bd=d;best=m;}});
+  if(best){$("bigMapInfo").innerHTML="<b style='color:"+best.color+"'>"+best.icon+" "+best.name+"</b><br>"+best.desc+
+   (best.warp?"<br><button class='btn small gold' onclick='closeWorldMap();travelTo(\""+best.warp+"\")'>傳送前往</button>":"");}};
+ cv.addEventListener("pointerup",up);
+ cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);
+  if(ptrs.size===1){const a=[...ptrs.values()][0];last={x:a.x,y:a.y};}
+  pinch=0;pinchMid=null;});
  cv.addEventListener("wheel",e=>{e.preventDefault();
-  mapView.scale=Math.max(0.08,Math.min(2.4,mapView.scale*(e.deltaY>0?0.88:1.14)));
-  drawWorldMap();},{passive:false});
+  zoomAt(e.deltaY>0?0.88:1.14,e.clientX,e.clientY);},{passive:false});
  $("bigMapClose").onclick=closeWorldMap;
  $("mapZoomIn").onclick=()=>{mapView.scale=Math.min(2.4,mapView.scale*1.3);drawWorldMap();};
  $("mapZoomOut").onclick=()=>{mapView.scale=Math.max(0.08,mapView.scale/1.3);drawWorldMap();};
- $("mapCenter").onclick=()=>{mapView.cx=player.pos.x;mapView.cz=player.pos.z;drawWorldMap();};
+ $("mapCenter").onclick=()=>{if(S.zone==="world"){mapView.cx=player.pos.x;mapView.cz=player.pos.z;}
+  else{mapView.cx=0;mapView.cz=0;}clampView();drawWorldMap();};
  addEventListener("keydown",e=>{if(e.key==="Escape")closeWorldMap();
   if((e.key==="m"||e.key==="M")&&S&&!$("hud").classList.contains("hidden"))
    $("bigMapOverlay").classList.contains("hidden")?openWorldMap():closeWorldMap();});
@@ -4511,8 +4555,14 @@ function travelTo(id){
  if(S.zone==="castle"||S.zone==="chaos"||S.zone==="trial"){
   log("戰鬥/考驗中不能傳送！");return;}
  if(currentBoss){log("BOSS戰中不能傳送！");return;}
+ if(S.tutorial<3){log("先完成起源地下城教學，搭升降梯到地面。");return;}
  closeMenu();closeWorldMap();
- teleport(w.x,w.z+5,"world"); // 傳送自動下騎（teleport內處理）
+ // 落點挑祭壇周邊安全地面（不在水下/陡坡/結構頂），避免傳送落地扣血或卡住
+ let lx=w.x,lz=w.z+5;
+ for(const o of [[0,5],[5,0],[-5,0],[0,-5],[6,6],[-6,6],[6,-6],[-6,-6],[0,9],[9,0]]){
+  const cx=w.x+o[0],cz=w.z+o[1],gy=groundYAt(cx,cz,1e9);
+  if(gy!==null&&!posUnsafe(cx,gy,cz,"world")){lx=cx;lz=cz;break;}}
+ teleport(lx,lz,"world"); // 傳送自動下騎（teleport內處理，摔落峰值已重置不扣血）
  log("✨ 傳送抵達「"+w.name+"」。");}
 function openCastleMenu(){let html="<h2>玩家城堡</h2>";
  if(S.castle){const c=S.castle;
