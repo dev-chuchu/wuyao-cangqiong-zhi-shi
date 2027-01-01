@@ -271,12 +271,14 @@ const SHADOW_FLAVORS=[
 let account=null;
 let localMode=false,playerName="";
 let S=null;
+let pendingPosReset=false; // 舊版存檔載入後，進世界時重置到起源地下城安全出生點
+let mapPaused=false; // 大地圖開啟時暫停遊戲邏輯
 function defaultState(charId,gender){return{
  charId:charId,gender:gender==="female"?"female":"male",level:1,exp:0,hp:120,maxHp:120,gold:80,ancient:0,materials:5,
  points:0,attrs:{str:0,spd:0,def:0,job:0},skillStones:0,skillStoneUsed:0,
  skillSockets:{},skillElements:{},shadowLeader:{met:false,trust:0,choice:""},
  good:0,evil:0,zone:"origin",pos:[-3,0,2386],
- tutorial:0,tutorialKills:0,villages:{},shadow:{},chaosBuff:0,chaosDone:false,finalDone:false,saveVersion:4,
+ tutorial:0,tutorialKills:0,villages:{},shadow:{},chaosBuff:0,chaosDone:false,finalDone:false,saveVersion:5,
  trials:{},chests:{},warp:{},
  lightUnlocked:false,lightShards:0,restore:{},
  blueprints:{},castle:null,soldiers:[],traps:[],treasure:0,
@@ -292,6 +294,7 @@ function villageState(id){if(!S.villages||typeof S.villages!=="object")S.village
 /* 存檔版本遷移：舊存檔缺欄位時以 defaultState 補預設值，避免讀檔後出錯（帳號/本機載入都呼叫） */
 function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
  const d=defaultState(CHARACTERS[raw.charId]?raw.charId:"dragon",raw.gender);
+ const oldVer=raw.saveVersion||0; // 補預設值前先記原始版本
  for(const k in d)if(raw[k]===undefined)raw[k]=d[k];
  if(!CHARACTERS[raw.charId])raw.charId="dragon";
  raw.gender=raw.gender==="female"?"female":"male";
@@ -328,7 +331,8 @@ function migrateSave(raw){if(!raw||typeof raw!=="object")return null;
    if(!so.id)so.id="soldier-mig-"+i;if(typeof so.exp!=="number")so.exp=0;
    if(typeof so.level!=="number")so.level=1;}});
   raw.soldiers=raw.soldiers.filter(so=>so&&typeof so.type==="string");}
- raw.saveVersion=4;return raw;}
+ if(oldVer<5)pendingPosReset=true; // v5前座標與超大世界不相容：進世界時重置位置（進度保留、不扣血）
+ raw.saveVersion=5;return raw;}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36);}
 let memAccounts=null;function loadAccounts(){if(memAccounts)return memAccounts;try{memAccounts=JSON.parse(localStorage.getItem("wuyao_accounts")||"{}");}catch(e){memAccounts={};}return memAccounts;}
 function saveAccounts(a){memAccounts=a;try{localStorage.setItem("wuyao_accounts",JSON.stringify(a));}catch(e){/* 預覽環境可能禁用本機儲存，改用記憶體暫存，仍可註冊遊玩 */}}
@@ -342,7 +346,8 @@ function saveLocal(rec){memLocal=rec;
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function saveGame(silent){if(!S)return;
  if(typeof syncSoldiersToSave==="function")syncSoldiersToSave();
- S.pos=[player.pos.x,player.pos.y,player.pos.z];
+ /* 虛空/掉落中不存當前座標，改存最近安全地面，避免重讀出生就掉死 */
+ S.pos=(typeof groundYAt==="function"&&groundYAt(player.pos.x,player.pos.z,player.pos.y)===null&&typeof lastGround!=="undefined"&&lastGround)?[lastGround.x,lastGround.y,lastGround.z]:[player.pos.x,player.pos.y,player.pos.z];
  if(localMode){saveLocal({name:playerName||"本機冒險者",save:S});
   if(!silent)log(localStorageOK?"已存檔到本機（只存在這台裝置）。":"⚠ 這台裝置無法使用本機儲存，進度只暫存，關掉頁面會消失。");
   return;}
@@ -959,10 +964,10 @@ function updateLOD(){ // 距離剔除：遠處島嶼群組整組關閉，控制 
 const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看見
 (function buildOrigin(){
  curChunk=chunkAt(ORIGIN.x,ORIGIN.z,60);
- const floor=cyl(46,46,2,0x4d4453,ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true;
+ const floor=cyl(48,48,2,0x4d4453,ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true; // 半徑48>牆47，地板與牆重疊不留縫
  addGround(ORIGIN.x,ORIGIN.z,46,0);
- const wall=cyl(47,47,30,new THREE.MeshStandardMaterial({color:0x3a3444,roughness:1,side:THREE.BackSide}),ORIGIN.x,14,ORIGIN.z,curChunk,36);
- cone(47,16,new THREE.MeshStandardMaterial({color:0x332e3e,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z).rotation.x=0;
+ const wall=cyl(47,47,46,new THREE.MeshStandardMaterial({color:0x3a3444,roughness:1,side:THREE.BackSide}),ORIGIN.x,21,ORIGIN.z,curChunk,36); // 牆高至y44，與天花板錐體重疊，封死環形縫隙（原本縫隙露出天空成白色漂浮平面）
+ cone(48,16,new THREE.MeshStandardMaterial({color:0x332e3e,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z).rotation.x=0; // 底半徑48>牆47，重疊封縫
  const crystal=cone(3.2,11,EMAT(0x9fe8ff,1.4),ORIGIN.x,8,ORIGIN.z);
  crystal.rotation.x=Math.PI;
  const cl=new THREE.PointLight(0x9fe8ff,1.8,90);cl.position.set(ORIGIN.x,10,ORIGIN.z);curChunk.add(cl);
@@ -971,7 +976,7 @@ const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看�
  for(let i=0;i<8;i++){const a=i/8*Math.PI*2+0.4;house(ORIGIN.x+Math.cos(a)*24,ORIGIN.z+Math.sin(a)*24,-a+Math.PI/2,0x9a8a76,0x6e5a4a);}
  // 五村壁畫
  VILLAGES.forEach((v,i)=>{const a=-0.7+i*0.35;const m=box(4.4,5.4,0.3,EMAT(v.color,0.35),
-   ORIGIN.x+Math.sin(a)*44.5,4.5,ORIGIN.z-Math.cos(a)*44.5);m.rotation.y=a;});
+   ORIGIN.x+Math.sin(a)*46.4,4.5,ORIGIN.z-Math.cos(a)*46.4);m.rotation.y=a;}); // 貼牆不漂浮
  // 發光蘑菇森林＋礦坑＋地下河
  for(let i=0;i<26;i++){const a=Math.random()*Math.PI*2,r=36+Math.random()*8;
   const x=ORIGIN.x+Math.cos(a)*r,z=ORIGIN.z+Math.sin(a)*r;
@@ -980,6 +985,7 @@ const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看�
  // 升降梯
  box(4,0.5,4,0x8a6a3a,ORIGIN.x+18,0.25,ORIGIN.z-30);
  cyl(0.18,0.18,26,0x555566,ORIGIN.x+16.2,13,ORIGIN.z-31.8);cyl(0.18,0.18,26,0x555566,ORIGIN.x+19.8,13,ORIGIN.z-31.8);
+ cyl(0.18,0.18,26,0x555566,ORIGIN.x+16.2,13,ORIGIN.z-28.2);cyl(0.18,0.18,26,0x555566,ORIGIN.x+19.8,13,ORIGIN.z-28.2); // 平台四柱支撐不漂浮
  box(4.6,0.5,4.6,0x6a4a2a,ORIGIN.x+18,25,ORIGIN.z-30);
  curChunk=null;
 })();
@@ -1776,7 +1782,7 @@ function showDialogue(){if(!dlgQueue.length){$("dialogue").classList.add("hidden
  const list=d.choices&&d.choices.length?d.choices:[["繼續",null]];
  list.forEach(ch=>{const b=document.createElement("button");b.className="btn small";b.textContent=ch[0];
   b.onclick=()=>{dlgQueue.shift();if(ch[1])ch[1]();showDialogue();};c.appendChild(b);});}
-function closeMenu(){$("menuPanel").classList.add("hidden");}
+function closeMenu(){$("menuPanel").classList.add("hidden");mapPaused=false;}
 function openMenu(html){$("menuContent").innerHTML=html+"<div style='margin-top:14px'><button class='btn gray' onclick='closeMenu()'>關閉</button></div>";
  $("menuPanel").classList.remove("hidden");}
 function questText(){const base=questTextBase();
@@ -3026,7 +3032,7 @@ function openMapMenu(){
    "<td>"+(un?"<button class='btn small' onclick='travelTo(\""+w.id+"\")'>前往</button>"
              :"<button class='btn small gray' disabled>未解鎖</button>")+"</td></tr>";}).join("");
  html+="</table>";
- openMenu(html);
+ openMenu(html);mapPaused=true; // 大地圖開啟暫停遊戲邏輯
  drawBigMap();
  const cv=$("bigMap");
  if(cv)cv.onclick=ev=>{const r=cv.getBoundingClientRect();
@@ -3102,12 +3108,12 @@ function mapWorldMarkers(){const ms=[];
   ms.push({x:w.x,z:w.z,icon:"◆",color:un?"#ffd700":"#9aa3b5",name:w.name,warp:w.id,
    desc:un?"已解鎖傳送點，可直接前往。":"未解鎖："+w.cond});});
  return ms;}
-function openWorldMap(){if(!S)return;closeMenu();
+function openWorldMap(){if(!S)return;closeMenu();mapPaused=true;for(const k in keys)keys[k]=false;joyVec.x=0;joyVec.y=0; // 開地圖暫停：掉落/扣血/敵人全停
  $("bigMapOverlay").classList.remove("hidden");
  mapView.cx=player.pos.x;mapView.cz=player.pos.z;
  if(mapView.scale<0.2)mapView.scale=0.32;
  drawWorldMap();}
-function closeWorldMap(){$("bigMapOverlay").classList.add("hidden");}
+function closeWorldMap(){$("bigMapOverlay").classList.add("hidden");mapPaused=false;for(const k in keys)keys[k]=false;joyVec.x=0;joyVec.y=0;} // 關地圖恢復，清掉暫停期間按住的鍵避免暴衝
 function drawWorldMap(){const cv=$("bigMapCanvas");if(!cv||$("bigMapOverlay").classList.contains("hidden"))return;
  const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
  if(cv.width!==Math.round(r.width*dpr)){cv.width=r.width*dpr;cv.height=r.height*dpr;}
@@ -3354,7 +3360,7 @@ function showCharSelect(changing){$("titleScreen").classList.add("hidden");
    S.charId=S.evil>S.good?"lightEvil":"lightGood";buildPlayerModel();buildSkillBar();
    updateHUD();$("charScreen").classList.add("hidden");saveGame(true);},"切換光之使者");
   grid.appendChild(card);}}
-function startGame(charId,gender){S=defaultState(charId,gender);player.pos.set(-3,0,2386);player.yaw=2.75;
+function startGame(charId,gender){S=defaultState(charId,gender);pendingPosReset=false;player.pos.set(-3,0,2386);player.yaw=2.75;
  lastGround={x:-3,y:0,z:2386,zone:"origin"};
  enterWorld();dialogue("起源地下城","你在地下城醒來。中央是發光水晶，起源長老在水晶旁等你。");
  saveGame(true);}
@@ -3378,6 +3384,14 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
    else player.pos.set(0,0,28);
    S.zone="world";}
   log("已回到競技場入口，進度保留，重新進入即可續打。");}
+ /* 存檔座標安全檢查：舊版存檔或座標不在安全地面（虛空/地下/異常高度）→重置起源地下城安全出生點，不扣血、進度保留 */
+ {const gySafe=groundYAt(player.pos.x,player.pos.z,player.pos.y);
+  if(pendingPosReset||gySafe===null||player.pos.y<gySafe-2||player.pos.y>gySafe+60){
+   player.pos.set(-3,0,2386);S.zone="origin";player.velY=0;player.gliding=false;player.riding=null;player.ridingId=null;
+   S.pos=[-3,0,2386];player.yaw=2.75;
+   log("存檔位置與新世界不相容，已回到起源地下城安全出生點（進度保留、不扣血）。");}
+  else if(player.pos.y<gySafe)player.pos.y=gySafe;
+  pendingPosReset=false;}
  ensureTutorialMonsters();syncM3State();
  lastGround={x:player.pos.x,y:player.pos.y||0,z:player.pos.z,zone:S.zone};
  updateLOD();checkWarpUnlocks();
@@ -3410,7 +3424,8 @@ refreshLocalButton();
 
 /* ================= 輸入 ================= */
 const keys={};let joyVec={x:0,y:0};
-addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
+addEventListener("keydown",e=>{if(mapPaused){if(e.key.startsWith("Arrow"))e.preventDefault();return;} // 地圖暫停中不觸發招式/互動（M/Esc由地圖自己的handler處理）
+ keys[e.key.toLowerCase()]=true;
  if(e.key.startsWith("Arrow"))e.preventDefault();
  if(!S||e.repeat)return;
  if(e.key>="1"&&e.key<="5")useSkill(parseInt(e.key)-1);
@@ -4134,7 +4149,7 @@ let lastTime=performance.now(),spawnTimer=0,dayTimer=0,saveTimer=0,hudTimer=0,lo
 const moveVel={x:0,z:0};const _camTarget=new THREE.Vector3(),_petTarget=new THREE.Vector3();
 function animate(now){requestAnimationFrame(animate);
  const dt=Math.min(0.05,(now-lastTime)/1000);lastTime=now;
- if(S&&!$("hud").classList.contains("hidden"))updateGame(dt);
+ if(S&&!mapPaused&&!$("hud").classList.contains("hidden"))updateGame(dt); // 大地圖開啟時暫停全部遊戲邏輯，只渲染
  renderer.render(scene,camera);}
 requestAnimationFrame(animate);
 function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
@@ -4147,9 +4162,11 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  if(saveTimer>30){saveTimer=0;saveGame(true);}
  // 晝夜
  const night=isNight();
- if(!player.buffs.darkField){if(updateGame._night!==night){updateGame._night=night;
-   scene.background.set(night?0x141c3a:0x87b5e8);
-   scene.fog.color.set(night?0x1a2444:0xa8c4ea);}
+ if(!player.buffs.darkField){const indoor=S.zone==="origin"; // 起源地下城是室內：天空/太陽光暈不該出現（白色漂浮平面來源）
+   skyDome.visible=!indoor;if(sunGlowSprite)sunGlowSprite.visible=!indoor;
+   if(updateGame._night!==night||updateGame._indoor!==indoor){updateGame._night=night;updateGame._indoor=indoor;
+   scene.background.set(indoor?0x14101e:(night?0x141c3a:0x87b5e8));
+   scene.fog.color.set(indoor?0x14101e:(night?0x1a2444:0xa8c4ea));}
   sun.intensity=night?0.35:1.35;
   skyMat.uniforms.top.value.set(night?0x0a1230:0x3f7fd6);
   skyMat.uniforms.mid.value.set(night?0x24305e:0x9fd0f2);
@@ -4252,9 +4269,12 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
   lastGround={x:player.pos.x,y:gy,z:player.pos.z,zone:S.zone};}
  else{player.grounded=false;
   if(player.pos.y<-18&&!player.cutscene){ // 掉落虛空：回最近地面，不卡死（深淵演出除外）
-   log("掉下空島！被風托回最近的地面。");damagePlayer(8);
-   if(S.hp>0){player.pos.set(lastGround.x,lastGround.y+0.1,lastGround.z);
-    player.velY=0;moveVel.x=0;moveVel.z=0;S.zone=lastGround.zone;}}}
+   if(groundYAt(lastGround.x,lastGround.z,lastGround.y)===null){ // 最近地面本身不安全（舊存檔）：回起源地下城，不扣血、防死亡循環
+    player.pos.set(-3,0,2386);S.zone="origin";player.velY=0;moveVel.x=0;moveVel.z=0;
+    lastGround={x:-3,y:0,z:2386,zone:"origin"};log("已回到起源地下城安全出生點（不扣血）。");}
+   else{log("掉下空島！被風托回最近的地面。");damagePlayer(8);
+    if(S.hp>0){player.pos.set(lastGround.x,lastGround.y+0.1,lastGround.z);
+     player.velY=0;moveVel.x=0;moveVel.z=0;S.zone=lastGround.zone;}}}}
  if(player.mesh){player.mesh.position.copy(player.pos);
   player.mesh.visible=player.stealth<=0;
   animateHumanoid(player.mesh,dt,Math.min(1.6,moveAmt/8),false,!player.grounded);}
