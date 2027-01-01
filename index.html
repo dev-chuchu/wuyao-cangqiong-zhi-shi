@@ -383,7 +383,7 @@ const sun=new THREE.DirectionalLight(0xfff2d8,1.25);
 sun.position.set(120,180,60);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;sun.shadow.camera.near=20;sun.shadow.camera.far=420;sun.shadow.bias=-0.0006;
-scene.add(sun);scene.add(new THREE.HemisphereLight(0xbdd8ff,0x4a5a3a,0.75));
+scene.add(sun);const hemi=new THREE.HemisphereLight(0xbdd8ff,0x4a5a3a,0.75);scene.add(hemi);
 addEventListener("resize",()=>{const s=stageSize();camera.aspect=16/9;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,s.w<900?1.25:1.5));renderer.setSize(s.w,s.h);});document.getElementById("btnLandscape").onclick=async()=>{try{await document.documentElement.requestFullscreen();}catch(e){}try{await screen.orientation.lock("landscape");}catch(e){}};
 
 /* 程序生成 Canvas 紋理（無外部圖片依賴） */
@@ -964,10 +964,12 @@ function updateLOD(){ // 距離剔除：遠處島嶼群組整組關閉，控制 
 const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看見
 (function buildOrigin(){
  curChunk=chunkAt(ORIGIN.x,ORIGIN.z,60);
- const floor=cyl(48,48,2,0x4d4453,ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true; // 半徑48>牆47，地板與牆重疊不留縫
+ const caveTex=(rx,ry)=>{const t=TEX.rock.clone();t.needsUpdate=true;t.repeat.set(rx,ry);return t;};
+ const floor=cyl(48,48,2,new THREE.MeshStandardMaterial({map:caveTex(14,14),color:0x4a4460,roughness:1}),ORIGIN.x,-1,ORIGIN.z,curChunk,36);floor.receiveShadow=true;floor.castShadow=false; // 半徑48>牆47，地板與牆重疊不留縫
  addGround(ORIGIN.x,ORIGIN.z,46,0);
- const wall=cyl(47,47,46,new THREE.MeshStandardMaterial({color:0x3a3444,roughness:1,side:THREE.BackSide}),ORIGIN.x,21,ORIGIN.z,curChunk,36); // 牆高至y44，與天花板錐體重疊，封死環形縫隙（原本縫隙露出天空成白色漂浮平面）
- cone(48,16,new THREE.MeshStandardMaterial({color:0x332e3e,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z).rotation.x=0; // 底半徑48>牆47，重疊封縫
+ const wall=cyl(47,47,46,new THREE.MeshStandardMaterial({map:caveTex(28,3),color:0x403a58,roughness:1,side:THREE.BackSide}),ORIGIN.x,21,ORIGIN.z,curChunk,36); // 牆高至y44，與天花板錐體重疊封縫；深色岩紋（純色hex被當linear會洗成淺藍灰）
+ wall.castShadow=false;wall.receiveShadow=false;
+ const ceil=cone(48,16,new THREE.MeshStandardMaterial({map:caveTex(16,2),color:0x2c2740,roughness:1,side:THREE.BackSide}),ORIGIN.x,36,ORIGIN.z);ceil.castShadow=false;ceil.receiveShadow=false; // 底半徑48>牆47，重疊封縫
  const crystal=cone(3.2,11,EMAT(0x9fe8ff,1.4),ORIGIN.x,8,ORIGIN.z);
  crystal.rotation.x=Math.PI;
  const cl=new THREE.PointLight(0x9fe8ff,1.8,90);cl.position.set(ORIGIN.x,10,ORIGIN.z);curChunk.add(cl);
@@ -975,8 +977,12 @@ const ORIGIN={x:0,z:2400}; // 獨立區搬離超大世界範圍，避免被看�
  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;house(ORIGIN.x+Math.cos(a)*34,ORIGIN.z+Math.sin(a)*34,-a+Math.PI/2,0x8a7a68,0x5a4a6e);}
  for(let i=0;i<8;i++){const a=i/8*Math.PI*2+0.4;house(ORIGIN.x+Math.cos(a)*24,ORIGIN.z+Math.sin(a)*24,-a+Math.PI/2,0x9a8a76,0x6e5a4a);}
  // 五村壁畫
- VILLAGES.forEach((v,i)=>{const a=-0.7+i*0.35;const m=box(4.4,5.4,0.3,EMAT(v.color,0.35),
-   ORIGIN.x+Math.sin(a)*46.4,4.5,ORIGIN.z-Math.cos(a)*46.4);m.rotation.y=a;}); // 貼牆不漂浮
+ VILLAGES.forEach((v,i)=>{const a=-0.7+i*0.35,sx=Math.sin(a),cz=-Math.cos(a);
+   const frame=box(4.9,5.9,0.36,MAT(0x241e33),ORIGIN.x+sx*46.68,4.5,ORIGIN.z+cz*46.68);
+   frame.rotation.y=-a;frame.castShadow=false; // 深色框嵌進牆面
+   const mc=new THREE.Color(v.color).multiplyScalar(0.30).getHex(); // 深飽和村色＋布紋，避免空白白板
+   const m=box(4.4,5.4,0.3,new THREE.MeshStandardMaterial({map:TEX.cloth,color:mc,emissive:mc,emissiveIntensity:0.45,roughness:0.9}),
+   ORIGIN.x+sx*46.55,4.5,ORIGIN.z+cz*46.55);m.rotation.y=-a;m.castShadow=false;}); // 寬面切牆貼齊（rotation.y=-a；舊+a讓壁畫變徑向鰭片穿牆漂浮）
  // 發光蘑菇森林＋礦坑＋地下河
  for(let i=0;i<26;i++){const a=Math.random()*Math.PI*2,r=36+Math.random()*8;
   const x=ORIGIN.x+Math.cos(a)*r,z=ORIGIN.z+Math.sin(a)*r;
@@ -4162,15 +4168,18 @@ function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
  if(saveTimer>30){saveTimer=0;saveGame(true);}
  // 晝夜
  const night=isNight();
- if(!player.buffs.darkField){const indoor=S.zone==="origin"; // 起源地下城是室內：天空/太陽光暈不該出現（白色漂浮平面來源）
+ {const indoor=S.zone==="origin",dark=!!player.buffs.darkField; // 起源地下城是室內：天空/太陽光暈不該出現（暗夜領域期間也一樣）
    skyDome.visible=!indoor;if(sunGlowSprite)sunGlowSprite.visible=!indoor;
-   if(updateGame._night!==night||updateGame._indoor!==indoor){updateGame._night=night;updateGame._indoor=indoor;
-   scene.background.set(indoor?0x14101e:(night?0x141c3a:0x87b5e8));
-   scene.fog.color.set(indoor?0x14101e:(night?0x1a2444:0xa8c4ea));}
-  sun.intensity=night?0.35:1.35;
-  skyMat.uniforms.top.value.set(night?0x0a1230:0x3f7fd6);
-  skyMat.uniforms.mid.value.set(night?0x24305e:0x9fd0f2);
-  skyMat.uniforms.bot.value.set(night?0x3a2a52:0xf6e3bb);
+   if(updateGame._night!==night||updateGame._indoor!==indoor||updateGame._dark!==dark){
+    updateGame._night=night;updateGame._indoor=indoor;updateGame._dark=dark;
+    scene.background.set(indoor?0x14101e:(dark?0x0a1024:(night?0x141c3a:0x87b5e8)));
+    scene.fog.color.set(indoor?0x14101e:(dark?0x0a1024:(night?0x1a2444:0xa8c4ea)));
+    scene.fog.near=indoor?55:220;scene.fog.far=indoor?190:1450;}
+  sun.intensity=indoor?0.3:(dark?0.25:(night?0.35:1.35)); // 室內以水晶光為主，太陽/天光壓暗才不會把洞壁洗亮
+  hemi.intensity=indoor?0.45:0.75;
+  skyMat.uniforms.top.value.set(night||dark?0x0a1230:0x3f7fd6);
+  skyMat.uniforms.mid.value.set(night||dark?0x24305e:0x9fd0f2);
+  skyMat.uniforms.bot.value.set(night||dark?0x3a2a52:0xf6e3bb);
   skyDome.position.copy(player.pos);}
  // 冷卻與狀態
  player.atkCd-=dt;player.ultCd-=dt;player.invuln-=dt;player.stealth-=dt;
