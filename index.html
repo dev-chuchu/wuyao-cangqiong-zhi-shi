@@ -2621,6 +2621,42 @@ function loadGLBModel(key,onOk,onErr){
   entry.waiters.forEach(w=>w[0](cloneGLBModel(model),_glbCache[key].animations));
  },undefined,err=>{_glbCache[key]={failed:true}; // 負快取：缺檔只請求一次，之後直接走fallback
   entry.waiters.forEach(w=>w[1](err));});}
+
+/* 已達標角色道具完善：男死靈鐮刀（原模缺失）掛 weapon_r；光之使者善五元素光球（生成時去除、引擎後加） */
+function attachCharacterProps(model,inner,glbKey){
+ player.lightOrbs=null;
+ if(glbKey==="necro_male"){
+  let bone=null;model.traverse(o=>{if(o.name==="weapon_r")bone=o;});
+  if(bone&&!bone.getObjectByName("necroScythe")){
+   const g=new THREE.Group();g.name="necroScythe";
+   const dark=new THREE.MeshStandardMaterial({color:0x2a2138,roughness:.55,metalness:.35});
+   const steel=new THREE.MeshStandardMaterial({color:0xc7d2e8,roughness:.28,metalness:.85,emissive:0x3b1d66,emissiveIntensity:.35,side:THREE.DoubleSide});
+   const boneMat=new THREE.MeshStandardMaterial({color:0xe8e0cc,roughness:.8});
+   const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.022,.028,1.55,10),dark);shaft.position.y=.18;g.add(shaft);
+   const skull=new THREE.Mesh(new THREE.SphereGeometry(.085,16,12),boneMat);skull.scale.set(.85,1,.9);skull.position.y=.98;g.add(skull);
+   [-.032,.032].forEach(x=>{const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),new THREE.MeshBasicMaterial({color:0x9b4dff}));eye.position.set(x,1.0,-.072);g.add(eye);});
+   const shape=new THREE.Shape();shape.moveTo(0,0);shape.quadraticCurveTo(.55,.22,.92,-.08);shape.quadraticCurveTo(.55,.02,.08,-.16);shape.quadraticCurveTo(0,-.08,0,0);
+   const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:true,bevelThickness:.006,bevelSize:.008,bevelSegments:1}),steel);
+   blade.position.set(.02,.92,-.01);blade.rotation.z=.12;g.add(blade);
+   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.045),new THREE.MeshStandardMaterial({color:0x8a2be2,emissive:0x8a2be2,emissiveIntensity:1.6,roughness:.2}));
+   gem.position.y=.82;g.add(gem);
+   g.rotation.set(.15,0,-.35);g.position.set(0,-.05,0);
+   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+   bone.add(g);window.__necroScythe=true;
+  }
+ }
+ if(glbKey.indexOf("lightGood")===0){
+  const colors=[0x51e6a8,0x3fa9ff,0xff5a3c,0x9fe8ff,0xffd93c]; // 風水火冰雷
+  const grp=new THREE.Group();grp.name="lightOrbs";
+  colors.forEach((c,i)=>{
+   const orb=new THREE.Group();
+   const core=new THREE.Mesh(new THREE.SphereGeometry(.11,18,14),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.2,roughness:.15}));
+   const halo=new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.22,depthWrite:false}));
+   core.castShadow=false;halo.castShadow=false;orb.add(core);orb.add(halo);orb.userData.phase=i/colors.length*Math.PI*2;grp.add(orb);
+  });
+  inner.add(grp);player.lightOrbs=grp;window.__lightOrbs=colors.length;
+ }
+}
 function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
  const female=charGender()==="female";
  // 照老大定案概念圖：配色/髮型/盔甲/武器（女性全身盔甲長袍、不暴露）
@@ -2688,6 +2724,7 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
    }
     {const _bb=new THREE.Box3().setFromObject(model),_sz=new THREE.Vector3();_bb.getSize(_sz);window.__glbBox={key:glbKey,size:_sz.toArray(),min:_bb.min.toArray(),max:_bb.max.toArray()};}
    container.remove(fallback);container.add(inner);
+   attachCharacterProps(model,inner,glbKey);
    if(fallback.userData.auraFx){const af=fallback.userData.auraFx;inner.add(af.ring);inner.add(af.ring2);inner.add(af.pts);}
    /* 骨架動畫：GLB內含idle/walk clip，之前載入時被丟掉沒播，角色才僵硬滑行。
       每隻複製模型配自己的mixer，依移動速度在idle/walk間交叉淡入。 */
@@ -5597,12 +5634,19 @@ function m3Tick(dt){if(!S)return;
 setupWorldNPCs();
 let lastTime=performance.now(),spawnTimer=0,dayTimer=0,saveTimer=0,hudTimer=0,lodTimer=0;
 const moveVel={x:0,z:0};const _camTarget=new THREE.Vector3(),_petTarget=new THREE.Vector3();
+let _fpsEMA=60,_qualityTimer=0,_qualityLevel=0;
 function animate(now){requestAnimationFrame(animate);
- const dt=Math.min(0.05,(now-lastTime)/1000);lastTime=now;
+ const rawDt=(now-lastTime)/1000;const dt=Math.min(0.05,rawDt);lastTime=now;
+ if(rawDt>0&&rawDt<0.25)_fpsEMA=_fpsEMA*0.95+(1/rawDt)*0.05;
+ _qualityTimer+=dt;
+ if(_qualityTimer>3&&S){_qualityTimer=0; // 效能自適應：手機掉幀自動降解析度，恢復再升回（上限不變）
+  if(_fpsEMA<42&&_qualityLevel<2){_qualityLevel++;renderer.setPixelRatio(_qualityLevel===1?1:0.85);}
+  else if(_fpsEMA>57&&_qualityLevel>0){_qualityLevel--;renderer.setPixelRatio(_qualityLevel===0?Math.min(devicePixelRatio||1,stageSize().w<900?1.25:1.5):1);}
+  window.__fps=Math.round(_fpsEMA);window.__qualityLevel=_qualityLevel;}
  if(S&&!mapPaused&&!$("hud").classList.contains("hidden"))updateGame(dt); // 大地圖開啟時暫停全部遊戲邏輯，只渲染
  renderer.render(scene,camera);}
 requestAnimationFrame(animate);
-function updateGame(dt){S.playSeconds+=dt;dayTimer+=dt;saveTimer+=dt;
+function updateGame(dt){S.playSeconds+=dt; if(player.lightOrbs){const t=S.playSeconds;player.lightOrbs.children.forEach(o=>{const a=t*1.6+o.userData.phase;o.position.set(Math.cos(a)*.95,2.05+Math.sin(t*2.2+o.userData.phase)*.16,Math.sin(a)*.95);});}dayTimer+=dt;saveTimer+=dt;
  if(dayTimer>120){dayTimer=0;S.gameDay++;log("第"+S.gameDay+"天。");
   if(S.castle&&!S.castle.done&&S.gameDay>=S.castle.finishDay){S.castle.done=true;
    castleModel(S.castle.name,S.castle.x,S.castle.z);
