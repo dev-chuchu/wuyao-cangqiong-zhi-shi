@@ -101,7 +101,7 @@ td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.14);text-align:l
 @media(pointer:fine){#skillBar .skillBtn:nth-child(6){right:14px;bottom:14px}}
 
 /* HUD 版面參考：左上頭像/Lv/HP/MP、左任務、右上圖示+圓地圖、右下弧形技能、底部系統訊息 */
-#levelLine{font-size:20px;font-weight:800;color:#fff;text-shadow:0 2px 4px #000;margin-bottom:2px}
+#levelLine{font-size:clamp(13px,2.4vw,20px);font-weight:800;color:#fff;text-shadow:0 2px 4px #000;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mpFill{background:linear-gradient(90deg,#1565d8,#35c4ff)}
 #quest{top:150px;border:1px solid rgba(255,217,122,.55);border-left:4px solid #ffd97a;background:rgba(8,12,28,.72);backdrop-filter:blur(2px)}
 #quest:before{content:"!";display:inline-flex;width:20px;height:20px;border-radius:4px;background:#ffd23f;color:#442c00;font-weight:900;align-items:center;justify-content:center;margin-right:7px}
@@ -308,7 +308,7 @@ const SHADOW_FLAVORS=[
 /* ================= 狀態 ================= */
 let account=null;
 let localMode=false,playerName="";
-let S=null;
+let S=null,adminMode=false; // 管理員模式（帳號欄打 /dev-chuchu/）
 /* 裝備目錄：武器/防具分基礎＋五元素（解救神獸得元素後解鎖），加成實際進 atk/def 計算 */
 const EQUIP_ICONS={dragon:"⚔️",necro:"🌙",elf:"🗡️",demon:"👊",lightGood:"☀️",lightEvil:"🌑"};
 const EQUIP_ELEM_ICON={wind:"🍃",water:"💧",fire:"🔥",ice:"❄️",thunder:"⚡"};
@@ -390,8 +390,61 @@ function loadLocal(){if(memLocal)return memLocal;
 function saveLocal(rec){memLocal=rec;
  try{localStorage.setItem("wuyao_local_save",JSON.stringify(rec));localStorageOK=true;}
  catch(e){localStorageOK=false;/* 本機儲存不可用，改記憶體暫存，關掉頁面進度會消失 */}}
+/* ================= 帳號清除（一次性）＋管理員模式 =================
+   新版首次開啟：刪掉所有舊帳號與本機存檔，之後正常註冊/遊玩不受影響。 */
+(function wipeOldAccountsOnce(){
+ try{
+  if(localStorage.getItem("wuyao_wipe_20270102_admin"))return;
+  localStorage.removeItem("wuyao_accounts");
+  localStorage.removeItem("wuyao_local_save");
+  localStorage.setItem("wuyao_wipe_20270102_admin","1");
+ }catch(e){/* 本機儲存不可用時略過，記憶體本來就是空的 */}
+})();
+function applyAdminState(){if(!S)return;
+ S.level=9999999999;S.exp=0;S.maxHp=999999999;S.hp=S.maxHp;
+ S.gold=999999;S.ancient=999999;S.materials=999999;S.skillStones=999999;
+ S.points=999999;S.attrs={str:999999,spd:999999,def:999999,job:999999};
+ S.skillStoneUsed=999;S.good=100000;S.evil=0;S.chaosBuff=5;
+ S.tutorial=3;S.tutorialKills=999;S.chaosDone=true;S.finalDone=true;S.ending="第一章完成";
+ S.zone="world";S.pos=[0,0,28];
+ S.lightUnlocked=true;S.lightShards=999;
+ S.treasure=999999;S.dragonForm="混沌龍騎";S.dragonEvoLevel=0;
+ S.equipment={weapon:"wind",armor:"wind"};
+ VILLAGES.forEach(v=>{
+  const st=villageState(v.id);
+  Object.assign(st,{crisis:99,crisisDone:true,crisisActive:false,crisisStage:99,crisisStage2:99,
+   gates:10,bossDone:true,beastDone:true,elderMet:true,attacked:true});
+  S.elements[v.id]=true;
+  S.restore[v.id]={build:3,villagers:3,core:true,elder:true};
+  S.stones[v.stone]=999;
+  S.shadow[v.id]={day:S.gameDay,bought:true,apologized:true,threatened:false};});
+ S.stones["混沌之石"]=999;
+ S.shadowLeader={met:true,trust:999,choice:"accept"};
+ BLUEPRINTS.forEach(b=>{S.blueprints[b[0]]=999;});
+ Object.keys(CHARACTERS).forEach(id=>{
+  S.skillSockets[id]=[999,999,999,999,999];
+  S.skillElements[id]=["wind","water","fire","ice","thunder"];});
+ if(typeof TRIALS!=="undefined")TRIALS.forEach(x=>{S.trials[x.id]=true;});
+ if(typeof CHESTS!=="undefined")CHESTS.forEach(x=>{S.chests[x.id]=true;});
+ if(typeof WARPS!=="undefined")WARPS.forEach(x=>{S.warp[x.id]=true;});
+ S.explored={};
+ for(let gx=-15;gx<=15;gx++)for(let gz=-15;gz<=15;gz++)S.explored["c"+gx+","+gz]=true;
+ ["center","final"].concat(VILLAGES.map(v=>v.id)).forEach(id=>{S.explored[id]=true;});
+ S.castle={name:"王座城堡",x:235,z:95,finishDay:1,done:true,treasure:999999};
+ S.soldiers=[];for(let i=0;i<50;i++)S.soldiers.push({id:"admin-soldier-"+i,
+  type:SOLDIER_TYPES[i%SOLDIER_TYPES.length],level:999,exp:999999});
+ S.traps=[];TRAPS.basic.concat(TRAPS.strong,TRAPS.ultimate)
+  .forEach(name=>{for(let i=0;i<999;i++)S.traps.push(name);});
+ return S;}
+function tryAdminEntry(name){
+ if(name!=="/dev-chuchu/")return false;
+ adminMode=true;localMode=false;account=null;playerName="管理員";
+ S=defaultState("dragon","male");applyAdminState();
+ showCharSelect(false);
+ log("👑 管理員模式：9999999999等、任務全解、全部角色與物品已解鎖。");
+ return true;}
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function saveGame(silent){if(!S)return;
+function saveGame(silent){if(!S||adminMode)return; // 管理員不存檔，每次進入重新全滿
  if(typeof syncSoldiersToSave==="function")syncSoldiersToSave();
  /* 虛空/掉落中不存當前座標，改存最近安全地面，避免重讀出生就掉死 */
  S.pos=(typeof posUnsafe==="function"&&posUnsafe(player.pos.x,player.pos.y,player.pos.z,S.zone)&&typeof lastGround!=="undefined"&&lastGround&&!posUnsafe(lastGround.x,lastGround.y,lastGround.z,lastGround.zone))?[lastGround.x,lastGround.y,lastGround.z]:[player.pos.x,player.pos.y,player.pos.z];
@@ -2660,7 +2713,7 @@ function buildPlayerModel(){if(player.mesh)scene.remove(player.mesh);
 function atkPower(){return 14+S.level*2.2+S.attrs.str*3+S.attrs.job*1.6+S.skillStoneUsed*4+equipBonus().atk;}
 function defPower(){return S.attrs.def*2.2+equipBonus().def;}
 function moveSpeed(){if(player.riding)return Math.min(22,19+S.attrs.spd*0.15); // 騎乘19-22（步行約1.7-2倍，老大定調不要太快）
- let v=11+S.attrs.spd*0.35;
+ let v=Math.min(30,11+S.attrs.spd*0.35); // 速度上限，管理員超高屬性也不爆衝
  if(S.zone==="world"&&roadDistAt(player.pos.x,player.pos.z)<8)v*=1.2; // 道路上+20%if(player.buffs.fusion)v*=1.35;if(player.buffs.transform)v*=1.3;
  if(player.buffs.darkField||isNight()&&S.charId==="elf")v*=1.18;if(player.slow>0)v*=0.55;return v;}
 function glideSpeed(){return S&&S.elements&&S.elements.wind?26:24;} // 滑翔22-26，風元素更快更穩
@@ -2682,7 +2735,7 @@ function gainExp(n){S.exp+=n;let need=60+S.level*45;
   need=60+S.level*45;}
  updateHUD();}
 function spawnEnemy(x,z,opts){opts=opts||{};const fx=alignmentFx();
- const lv=opts.level||Math.max(1,S.level+Math.floor(Math.random()*3));
+ const lv=Math.min(adminMode?50:1e9,opts.level||Math.max(1,S.level+Math.floor(Math.random()*3))); // 管理員等級封頂敵人強度
  const mesh=opts.mesh||humanoid(opts.color||0x7a4a5e,opts.scale||1,Object.assign({eye:0xff3344,hair:0x241a2e,trim:0x8a2be2},opts.horns?{horns:true}:{}));
  mesh.position.set(x,opts.y||0,z);scene.add(mesh);
  const hp=(opts.hp||(46+lv*17))*fx.enemyMul;
@@ -4095,7 +4148,7 @@ function openCharMenu(){const c=charDef();
   "<button class='btn small gold' onclick='evolveDragon(\"混沌之石\",\"混沌龍騎\")'>混沌之石×"+(S.stones["混沌之石"]||0)+"→混沌龍騎</button>";}
  openMenu((charArt(S.charId,charGender())?"<img class='menuArt' alt='' src='"+charArt(S.charId,charGender())+"'>":"")+
  "<h2>"+c.name+"（"+(charGender()==="female"?"女":"男")+"） Lv."+S.level+"</h2>"+
- "<p class='small'>"+(localMode?"本機玩家：<b>"+escapeHtml(playerName||"本機冒險者")+"</b>（本機存檔，只存在這台裝置，換裝置不能玩）":"帳號：<b>"+escapeHtml(account||"")+"</b>")+"</p>"+
+ "<p class='small'>"+(adminMode?"👑 <b>管理員模式</b>（什麼都有，超多）":localMode?"本機玩家：<b>"+escapeHtml(playerName||"本機冒險者")+"</b>（本機存檔，只存在這台裝置，換裝置不能玩）":"帳號：<b>"+escapeHtml(account||"")+"</b>")+"</p>"+
  (localMode?"<input type='text' id='renameInput' maxlength='16' placeholder='改名字' value='"+escapeHtml(playerName||"")+"'>"+
   "<button class='btn small' onclick='renameLocal()'>設定名字</button>":"")+
  "<p class='small'>武器："+c.weapon+"<br>"+c.desc+"</p>"+
@@ -4116,7 +4169,7 @@ function backToTitle(){saveGame(true);closeMenu();
  $("hud").classList.add("hidden");$("joy").classList.add("hidden");
  ["btnAtk","btnJump","btnUse","btnGlide"].forEach(id=>$(id).classList.add("hidden"));
  $("charScreen").classList.add("hidden");$("titleScreen").classList.remove("hidden");
- account=null;localMode=false;playerName="";S=null;refreshLocalButton();}
+ account=null;localMode=false;adminMode=false;playerName="";S=null;refreshLocalButton();}
 function allocPoint(k){if(S.points<=0){log("沒有未分配點數。");return;}
  S.points--;S.attrs[k]++;updateHUD();openCharMenu();}
 /* useSkillStone(i) 逐招鑲嵌見 M3 區塊 */
@@ -4676,8 +4729,8 @@ function showCharSelect(changing){$("titleScreen").classList.add("hidden");
    "color:#ffd98a;background:rgba(10,14,32,.88);border:1px solid #ffd97a;border-radius:10px;"+
    "padding:6px 14px;font-size:15px;white-space:nowrap;pointer-events:none";
   $("charScreen").appendChild(notice);}
- notice.textContent=changing?"換角色需100古銅幣；選目前角色不扣費，也可取消。":"";
- notice.style.display=changing?"block":"none";
+ notice.textContent=changing?"換角色需100古銅幣；選目前角色不扣費，也可取消。":(adminMode?"👑 管理員模式：全部角色已解鎖，選一個開始。":"");
+ notice.style.display=(changing||adminMode)?"block":"none";
  let cancelBtn=$("charCancelBtn");
  if(!cancelBtn){cancelBtn=document.createElement("button");cancelBtn.id="charCancelBtn";
   cancelBtn.className="btn gray";cancelBtn.textContent="✕ 取消換角色（不扣古銅幣）";
@@ -4725,15 +4778,21 @@ function showCharSelect(changing){$("titleScreen").classList.add("hidden");
    "<h3 style='color:#ffe97a'>光之使者</h3>"+
    "<div class='faction'>中立特殊｜復興村莊</div><p>已解鎖。善惡值決定善/惡兩套武器招式。</p>";
   genderPicker(card,lightId,gender=>{
+   if(!changing){startGame(lightId,gender);return;} // 管理員初始選角：直接以光之使者開始
    if(isLight()&&gender===charGender()){
      $("charNotice").style.display="block";$("charNotice").textContent="你已經是光之使者（"+(gender==="female"?"女":"男")+"）了，不用切換。";return;}
    S.gender=gender;
    S.charId=S.evil>S.good?"lightEvil":"lightGood";buildPlayerModel();buildSkillBar();
    updateHUD();$("charScreen").classList.add("hidden");saveGame(true);},"切換光之使者");
   grid.appendChild(card);}}
-function startGame(charId,gender){S=defaultState(charId,gender);pendingPosReset=false;pendingContinentReset=false;player.pos.set(-3,0,3586);player.yaw=2.75;
- lastGround={x:-3,y:0,z:3586,zone:"origin"};
- enterWorld();dialogue("起源地下城","你在地下城醒來。中央是發光水晶，起源長老在水晶旁等你。");
+function startGame(charId,gender){S=defaultState(charId,gender);
+ if(adminMode)applyAdminState();
+ pendingPosReset=false;pendingContinentReset=false;
+ if(adminMode){player.pos.set(0,0,28);lastGround={x:0,y:0,z:28,zone:"world"};}
+ else{player.pos.set(-3,0,3586);player.yaw=2.75;lastGround={x:-3,y:0,z:3586,zone:"origin"};}
+ enterWorld();
+ if(adminMode)log("👑 管理員模式：Lv.9999999999，任務全解、物品全滿、全部角色解鎖。");
+ else dialogue("起源地下城","你在地下城醒來。中央是發光水晶，起源長老在水晶旁等你。");
  saveGame(true);}
 function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").classList.add("hidden");
  $("hud").classList.remove("hidden");
@@ -4780,10 +4839,12 @@ function enterWorld(){$("titleScreen").classList.add("hidden");$("charScreen").c
  updateLOD();syncWarpVisuals();
  updateHUD();updateQuest();}
 $("btnRegister").onclick=()=>{const name=$("accName").value.trim(),pass=$("accPass").value;
+ if(tryAdminEntry(name))return;
  if(name.length<2||pass.length<4){$("accErr").textContent="使用者名稱至少2字、密碼至少4字。";return;}
  const a=loadAccounts();if(a[name]){$("accErr").textContent="帳號已存在，請登入。";return;}
  a[name]={pass:hash(pass),save:null};saveAccounts(a);account=name;localMode=false;playerName=name;showCharSelect(false);};
 $("btnLogin").onclick=()=>{const name=$("accName").value.trim(),pass=$("accPass").value;
+ if(tryAdminEntry(name))return;
  const a=loadAccounts();
  if(!a[name]||a[name].pass!==hash(pass)){$("accErr").textContent="帳號或密碼錯誤。";return;}
  account=name;localMode=false;playerName=name;
